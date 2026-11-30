@@ -301,8 +301,11 @@ export const smService = {
     const { data } = await api.post('/products', productForm(p, images), multipart);
     return data as { message?: string };
   },
-  async updateProduct(id: string, p: ProductInput, newImages: string[]) {
-    const { data } = await api.put(`/products/${id}`, productForm(p, newImages), multipart);
+  /** `keptImages` = the photos already on the product that the seller did not remove. */
+  async updateProduct(id: string, p: ProductInput, newImages: string[], keptImages?: string[]) {
+    const form = productForm(p, newImages);
+    if (keptImages) form.append('existingImages', JSON.stringify(keptImages));
+    const { data } = await api.put(`/products/${id}`, form, multipart);
     return data as { message?: string };
   },
   async deleteProduct(id: string) {

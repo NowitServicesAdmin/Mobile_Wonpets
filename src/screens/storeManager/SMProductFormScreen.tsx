@@ -87,13 +87,9 @@ export default function SMProductFormScreen({ navigation, route }: any) {
   const save = async () => {
     const err = validate();
     if (err) return WonPetsAlert.warning('Check the form', err);
-    if (id && picked.length && existing.length) {
-      const r = await WonPetsAlert.confirm('Replace photos?', 'The new photos will replace all current photos of this product.', { confirmText: 'Replace' });
-      if (!r.isConfirmed) return;
-    }
     setSaving(true);
     try {
-      const res = id ? await smService.updateProduct(id, f, picked) : await smService.createProduct(f, picked);
+      const res = id ? await smService.updateProduct(id, f, picked, existing) : await smService.createProduct(f, picked);
       toast.success(res.message || (id ? 'Product updated' : 'Product added'));
       syncNow();
       navigation.goBack();
@@ -153,8 +149,7 @@ export default function SMProductFormScreen({ navigation, route }: any) {
         </FormCard>
 
         <FormCard icon="images-outline" title="Photos & description">
-          <ImagePickerGrid existing={existing} picked={picked} onChange={setPicked} max={4} label="Images (up to 4)"
-            replaceHint={picked.length ? 'These new photos will replace the current ones when you save.' : 'Adding photos replaces the current set.'} />
+          <ImagePickerGrid existing={existing} onExistingChange={setExisting} picked={picked} onChange={setPicked} max={4} label="Images (up to 4)" />
           <Field label="Description" value={f.description} onChangeText={(description) => set({ description })} placeholder="Describe the item, ingredients, size, care…"
             multiline numberOfLines={5} style={{ minHeight: 110, textAlignVertical: 'top' }} />
         </FormCard>
