@@ -243,47 +243,59 @@ export function SwitchRow({ title, hint, value, onChange }: { title: string; hin
 
 /**
  * Image picker grid. `existing` are the images already on the server; `picked` are new local uris.
- * Picking new photos replaces the existing ones (the backend swaps the whole set), which the hint explains.
+ * With `onExistingChange` every photo (saved or new) has a remove button and new photos are added
+ * next to the saved ones. Without it (single banner, etc.) picking new photos replaces the saved ones.
  */
-export function ImagePickerGrid({ existing = [], picked, onChange, max = 4, label = 'Images', replaceHint }: {
-  existing?: string[]; picked: string[]; onChange: (uris: string[]) => void; max?: number; label?: string; replaceHint?: string;
+export function ImagePickerGrid({ existing = [], picked, onChange, onExistingChange, max = 4, label = 'Images', replaceHint }: {
+  existing?: string[]; picked: string[]; onChange: (uris: string[]) => void; onExistingChange?: (urls: string[]) => void;
+  max?: number; label?: string; replaceHint?: string;
 }) {
-  const showing = picked.length ? picked : existing;
+  const manage = !!onExistingChange;
+  const saved = manage ? existing : (picked.length ? [] : existing);
+  const total = saved.length + picked.length;
   const add = async () => {
     if (!(await ensurePermission('photos'))) return toast.error('Allow photo access to add images.');
-    const left = max - picked.length;
+    const left = max - (manage ? total : picked.length);
     if (left <= 0) return toast.info(`You can add up to ${max} image${max > 1 ? 's' : ''}.`);
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsMultipleSelection: max > 1, selectionLimit: left, quality: 0.7 });
     if (res.canceled) return;
-    onChange([...picked, ...res.assets.map((a) => a.uri)].slice(0, max));
+    onChange([...picked, ...res.assets.map((a) => a.uri)].slice(0, manage ? picked.length + left : max));
   };
+  const Remove = ({ onPress }: { onPress: () => void }) => (
+    <Pressable onPress={onPress} hitSlop={6} accessibilityLabel="Remove image"
+      className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 items-center justify-center">
+      <Ionicons name="close" size={14} color="#fff" />
+    </Pressable>
+  );
+  const canAdd = manage ? total < max : picked.length < max;
   return (
     <View>
       <View className="flex-row items-center justify-between mb-1.5">
         <Text className="font-bold text-ink">{label}</Text>
-        <Text className="text-xs text-muted">{showing.length}/{max}</Text>
+        <Text className="text-xs text-muted">{total}/{max}</Text>
       </View>
       <View className="flex-row flex-wrap gap-2.5">
-        {showing.map((uri, i) => (
-          <View key={`${uri}-${i}`} className="w-[78px] h-[78px] rounded-2xl overflow-hidden border border-line">
+        {saved.map((uri, i) => (
+          <View key={`saved-${uri}-${i}`} className="w-[78px] h-[78px] rounded-2xl overflow-hidden border border-line">
             <Photo uri={uri} emojiSize={26} />
-            {picked.length > 0 && (
-              <Pressable onPress={() => onChange(picked.filter((_, k) => k !== i))} hitSlop={6} accessibilityLabel="Remove image"
-                className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 items-center justify-center">
-                <Ionicons name="close" size={14} color="#fff" />
-              </Pressable>
-            )}
+            {manage && <Remove onPress={() => onExistingChange!(existing.filter((_, k) => k !== i))} />}
           </View>
         ))}
-        {(picked.length < max) && (
+        {picked.map((uri, i) => (
+          <View key={`new-${uri}-${i}`} className="w-[78px] h-[78px] rounded-2xl overflow-hidden border border-line">
+            <Photo uri={uri} emojiSize={26} />
+            <Remove onPress={() => onChange(picked.filter((_, k) => k !== i))} />
+          </View>
+        ))}
+        {canAdd && (
           <Pressable onPress={add} accessibilityRole="button" accessibilityLabel="Add images"
             className="w-[78px] h-[78px] rounded-2xl border-[1.5px] border-dashed border-orange-300 bg-primary-soft items-center justify-center active:opacity-70">
             <Ionicons name="camera-outline" size={22} color={colors.primary} />
-            <Text className="text-[10.5px] font-bold text-primary mt-0.5">{existing.length && !picked.length ? 'Replace' : 'Add'}</Text>
+            <Text className="text-[10.5px] font-bold text-primary mt-0.5">{!manage && existing.length && !picked.length ? 'Replace' : 'Add'}</Text>
           </Pressable>
         )}
       </View>
-      {!!replaceHint && existing.length > 0 && <Text className="text-[11.5px] text-muted mt-1.5">{replaceHint}</Text>}
+      {!!replaceHint && !manage && existing.length > 0 && <Text className="text-[11.5px] text-muted mt-1.5">{replaceHint}</Text>}
     </View>
   );
 }

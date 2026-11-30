@@ -5,14 +5,11 @@
     "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-
     "scheme": [
       "wonpetpro",
       "com.nowitservices.wonpetpro"
     ],
-
     "icon": "./src/assets/icon.png",
-
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.nowitservices.wonpetpro",
@@ -22,15 +19,12 @@
         "NSMicrophoneUsageDescription": "WON PET PRO uses your microphone so you can talk to your vet during video consultations."
       }
     },
-
     "android": {
       "package": "com.nowitservices.wonpetpro",
-
       "adaptiveIcon": {
         "foregroundImage": "./src/assets/adaptive-icon.png",
         "backgroundColor": "#FEF7ED"
       },
-
       "permissions": [
         "CAMERA",
         "RECORD_AUDIO",
@@ -39,12 +33,10 @@
         "android.permission.ACCESS_FINE_LOCATION"
       ]
     },
-
     "plugins": [
       "expo-asset",
       "expo-font",
       "expo-apple-authentication",
-
       [
         "expo-splash-screen",
         {
@@ -54,15 +46,15 @@
           "imageWidth": 200
         }
       ],
-
       [
         "expo-location",
         {
           "locationWhenInUsePermission": "WON PET PRO uses your location to find vets and set delivery addresses near you."
         }
-      ]
+      ],
+      "expo-status-bar",
+      "expo-web-browser"
     ],
-
     "extra": {
       "eas": {
         "projectId": "5986ec63-2a6f-400b-9bba-989363e4f918"
