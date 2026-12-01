@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { toast } from '../../WonPetsAlert';
 import { errorMessage } from '../../../services/api';
@@ -20,8 +21,58 @@ const blankRecord = { symptoms: '', treatment: '', notes: '', visitType: 'Genera
 const inp = 'mt-1 bg-orange-50/40 border border-orange-200 rounded-xl px-3 py-2 text-[13px] text-slate-800';
 const fmt = (d?: string) => (d ? new Date(d).toLocaleDateString('en-GB') : '—');
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <View><Text className="text-[11px] font-semibold text-slate-600">{label}</Text>{children}</View>;
+// Date helpers: always YYYY-MM-DD in local time (no UTC shift), which is what the backend expects.
+const toISO = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const fromISO = (s: string) => {
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+};
+
+// Medicine needs name, frequency and duration before it can be added (backend schema requires frequency + duration).
+const medFormValid = (f: typeof blankForm) => !!(f.name.trim() && f.frequency.trim() && f.duration.trim());
+
+function Req() {
+  return <Text className="text-red-500"> *</Text>;
+}
+
+function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
+  return (
+    <View>
+      <Text className="text-[11px] font-semibold text-slate-600">{label}{required && <Req />}</Text>
+      {children}
+    </View>
+  );
+}
+
+function DateField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [show, setShow] = useState(false);
+  return (
+    <>
+      <Pressable onPress={() => setShow(true)} className={`${inp} flex-row items-center justify-between`}>
+        <Text className={`text-[13px] ${value ? 'text-slate-800' : 'text-slate-400'}`}>
+          {value ? fromISO(value).toLocaleDateString('en-GB') : 'Select date'}
+        </Text>
+        <Ionicons name="calendar-outline" size={16} color="#94A3B8" />
+      </Pressable>
+      {show && (
+        <DateTimePicker
+          value={value ? fromISO(value) : new Date()}
+          mode="date"
+          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+          onChange={(e, d) => {
+            if (Platform.OS === 'android') setShow(false);
+            if (e.type === 'set' && d) onChange(toISO(d));
+            if (e.type === 'dismissed') setShow(false);
+          }}
+        />
+      )}
+      {show && Platform.OS === 'ios' && (
+        <Pressable onPress={() => setShow(false)} className="self-end mt-1 px-3 py-1 rounded-full bg-orange-500">
+          <Text className="text-white text-[11px] font-semibold">Done</Text>
+        </Pressable>
+      )}
+    </>
+  );
 }
 
 export default function PatientPanel({ appointment, appointmentId, onClose }: { appointment: any; appointmentId: string; onClose: () => void }) {
@@ -68,9 +119,9 @@ export default function PatientPanel({ appointment, appointmentId, onClose }: { 
   const rxDirty = JSON.stringify({ diagnosis, notes, meds }) !== JSON.stringify(rxSnap);
   const setF = (k: keyof typeof blankForm) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
   const addMed = () => {
-    if (!form.name.trim()) return;
+    if (!medFormValid(form)) return toast.error('Medicine name, frequency and duration are required.');
     setMeds((m) => [...m, {
-      id: uid(), name: form.name, dosage: form.dosage, frequency: form.frequency, duration: form.duration, startDate: form.startDate,
+      id: uid(), name: form.name.trim(), dosage: form.dosage, frequency: form.frequency.trim(), duration: form.duration.trim(), startDate: form.startDate,
       reminderTimes: form.reminders.split(',').map((t) => t.trim()).filter(Boolean),
     }]);
     setForm(blankForm);
@@ -123,6 +174,8 @@ export default function PatientPanel({ appointment, appointmentId, onClose }: { 
     : tab === 'record'
       ? { dirty: recDirty, state: recSave, onSave: saveRec, editing: !!recId, ready: 'Medical record ready to save', idle: recId ? 'No changes to save' : 'Add a diagnosis to save the medical record' }
       : null;
+
+  const medOk = medFormValid(form);
 
   return (
     <View className="flex-1 bg-[#FFF9F4] rounded-t-3xl overflow-hidden">
@@ -186,7 +239,7 @@ export default function PatientPanel({ appointment, appointmentId, onClose }: { 
         {tab === 'prescription' && (
           <>
             <View className="bg-white rounded-2xl border border-orange-200 p-4">
-              <Text className="text-[13px] font-bold text-slate-900">Diagnosis</Text>
+              <Text className="text-[13px] font-bold text-slate-900">Diagnosis<Req /></Text>
               <TextInput className={inp} placeholder="e.g. Mild gastritis" value={diagnosis} onChangeText={setDiagnosis} />
               <Text className="text-[10px] text-slate-400 mt-1">Required. Also used for the medical record.</Text>
             </View>
@@ -209,17 +262,17 @@ export default function PatientPanel({ appointment, appointmentId, onClose }: { 
             </View>
             <View className="bg-white rounded-2xl border border-orange-200 p-4 gap-2">
               <Text className="text-[13px] font-bold text-slate-900">Add Medicine</Text>
-              <Field label="Medicine name"><TextInput className={inp} placeholder="e.g. Amoxicillin" value={form.name} onChangeText={setF('name')} /></Field>
+              <Field label="Medicine name" required><TextInput className={inp} placeholder="e.g. Amoxicillin" value={form.name} onChangeText={setF('name')} /></Field>
               <View className="flex-row gap-2">
                 <View className="flex-1"><Field label="Dosage"><TextInput className={inp} placeholder="250mg" value={form.dosage} onChangeText={setF('dosage')} /></Field></View>
-                <View className="flex-1"><Field label="Frequency"><TextInput className={inp} placeholder="2x/day" value={form.frequency} onChangeText={setF('frequency')} /></Field></View>
+                <View className="flex-1"><Field label="Frequency" required><TextInput className={inp} placeholder="2x/day" value={form.frequency} onChangeText={setF('frequency')} /></Field></View>
               </View>
               <View className="flex-row gap-2">
-                <View className="flex-1"><Field label="Duration"><TextInput className={inp} placeholder="5 days" value={form.duration} onChangeText={setF('duration')} /></Field></View>
-                <View className="flex-1"><Field label="Start date"><TextInput className={inp} placeholder="YYYY-MM-DD" value={form.startDate} onChangeText={setF('startDate')} /></Field></View>
+                <View className="flex-1"><Field label="Duration" required><TextInput className={inp} placeholder="5 days" value={form.duration} onChangeText={setF('duration')} /></Field></View>
+                <View className="flex-1"><Field label="Start date"><DateField value={form.startDate} onChange={setF('startDate')} /></Field></View>
               </View>
               <Field label="Reminder times"><TextInput className={inp} autoCapitalize="none" placeholder="08:00, 20:00" value={form.reminders} onChangeText={setF('reminders')} /></Field>
-              <Pressable onPress={addMed} disabled={!form.name.trim()} className={`mt-1 flex-row items-center justify-center gap-1.5 rounded-xl py-3 ${form.name.trim() ? 'bg-orange-500' : 'bg-orange-200'}`}>
+              <Pressable onPress={addMed} disabled={!medOk} className={`mt-1 flex-row items-center justify-center gap-1.5 rounded-xl py-3 ${medOk ? 'bg-orange-500' : 'bg-orange-200'}`}>
                 <Ionicons name="add" size={16} color="#fff" /><Text className="text-white font-semibold text-[13px]">Add Medicine</Text>
               </Pressable>
             </View>
@@ -239,7 +292,7 @@ export default function PatientPanel({ appointment, appointmentId, onClose }: { 
               </View>
             </View>
             <View className="bg-white rounded-2xl border border-orange-200 p-4 gap-3">
-              <Field label="Diagnosis"><TextInput className={inp} placeholder="e.g. Mild gastritis" value={diagnosis} onChangeText={setDiagnosis} /></Field>
+              <Field label="Diagnosis" required><TextInput className={inp} placeholder="e.g. Mild gastritis" value={diagnosis} onChangeText={setDiagnosis} /></Field>
               <Field label="Symptoms"><TextInput className={`${inp} min-h-[70px]`} multiline textAlignVertical="top" placeholder="Describe the symptoms observed..." value={rec.symptoms} onChangeText={(v) => setRec((r) => ({ ...r, symptoms: v }))} /></Field>
               <Field label="Treatment"><TextInput className={`${inp} min-h-[70px]`} multiline textAlignVertical="top" placeholder="Treatment given during this visit..." value={rec.treatment} onChangeText={(v) => setRec((r) => ({ ...r, treatment: v }))} /></Field>
             </View>

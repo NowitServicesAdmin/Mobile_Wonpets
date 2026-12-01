@@ -38,18 +38,6 @@ function roomUrl(room: string, displayName: string, isDoctor: boolean) {
   return `https://${JITSI_DOMAIN}/${encodeURIComponent(room)}#${hash}`;
 }
 
-// asks the page for camera + mic right away so the WebView grants access before Jitsi needs it
-const MEDIA_PROBE = `
-(function () {
-  var md = navigator.mediaDevices;
-  if (!md || !md.getUserMedia) return;
-  md.getUserMedia({ audio: true, video: true })
-    .then(function (s) { s.getTracks().forEach(function (t) { t.stop(); }); })
-    .catch(function () {});
-})();
-true;
-`;
-
 const ANDROID_UA = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
 
 function normalizeAppointment(raw: any) {
@@ -82,7 +70,6 @@ export default function VideoCallScreen({ route, navigation }: any) {
   const [showNote, setShowNote] = useState(false);
   const [kb, setKb] = useState(false); // keyboard visible
 
-  // track the keyboard so the video can shrink and leave room for the form
   useEffect(() => {
     const show = Keyboard.addListener("keyboardDidShow", () => setKb(true));
     const hide = Keyboard.addListener("keyboardDidHide", () => setKb(false));
@@ -106,6 +93,7 @@ export default function VideoCallScreen({ route, navigation }: any) {
   const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Camera + mic are asked ONCE here, natively. The WebView never asks again.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -123,12 +111,10 @@ export default function VideoCallScreen({ route, navigation }: any) {
     return () => { cancelled = true; };
   }, []);
 
-  // doctor appears as "Dr. <name>", patient as their own name
   const displayName = isDoctor ? `Dr. ${user?.name || "Doctor"}`.replace("Dr. Dr.", "Dr.") : user?.name || "Pet owner";
   const uri = useMemo(() => roomUrl(room, displayName, isDoctor), [room, displayName, isDoctor]);
 
   // The call is over (End call button OR Jitsi's own hangup). Runs once.
-  // Doctor: mark the appointment Completed, then review the AI note. Patient: just go back.
   const leave = () => {
     if (leftRef.current) return;
     leftRef.current = true;
@@ -162,7 +148,6 @@ export default function VideoCallScreen({ route, navigation }: any) {
       ? `${a?.owner ?? "Pet owner"}${a?.time ? ` · ${a.time}` : ""}`
       : `${a?.pet ?? "Your pet"}${a?.time ? ` · ${a.time}` : ""}`;
 
-  // while typing, the video collapses to a thin strip (still mounted, so the call keeps running)
   const videoStyle = showPanel ? (kb ? { height: 80 } : { flex: 4 }) : { flex: 1 };
 
   return (
@@ -188,7 +173,6 @@ export default function VideoCallScreen({ route, navigation }: any) {
         </Pressable>
       </View>
 
-      {/* video */}
       <View style={[videoStyle, { overflow: "hidden" }]}>
         {phase !== "permissions" && phase !== "error" && (
           <WebView
@@ -197,12 +181,12 @@ export default function VideoCallScreen({ route, navigation }: any) {
             originWhitelist={["*"]}
             source={{ uri }}
             userAgent={Platform.OS === "android" ? ANDROID_UA : undefined}
-            injectedJavaScriptBeforeContentLoaded={MEDIA_PROBE}
             javaScriptEnabled
             domStorageEnabled
             allowsInlineMediaPlayback
             mediaPlaybackRequiresUserAction={false}
             mediaCapturePermissionGrantType="grant"
+            androidLayerType="hardware"
             allowsFullscreenVideo
             setSupportMultipleWindows={false}
             onNavigationStateChange={onNav}
@@ -233,7 +217,6 @@ export default function VideoCallScreen({ route, navigation }: any) {
         )}
       </View>
 
-      {/* doctor only: History / Add Medicine / Record */}
       {isDoctor && showPanel && (
         <View style={{ flex: kb ? 1 : 6 }}>
           <PatientPanel appointment={a} appointmentId={appointmentId} onClose={() => { Keyboard.dismiss(); setShowPanel(false); }} />
