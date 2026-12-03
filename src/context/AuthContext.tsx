@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ApiUser, Session, authService } from '../services/auth.service';
 import { setUnauthorizedHandler, tokenStore } from '../services/api';
 import { AppRole, fromApiRole, mapUser, toApiGender } from '../services/mappers';
+import { forgetRemembered } from '../hooks/useRememberedState';
 
 export type User = {
   id: string;
@@ -51,6 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     await tokenStore.clear();
+    forgetRemembered(); // remembered Store / Resell filters belong to the signed-out user
     // Logging out returns to the landing (onboarding) screens, not straight to Sign in / Sign up.
     await AsyncStorage.removeItem(KEY_ONB);
     setOnboarded(false);

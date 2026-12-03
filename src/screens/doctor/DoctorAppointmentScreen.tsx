@@ -47,6 +47,8 @@ export default function DoctorAppointmentScreen({ route, navigation }: any) {
   const rxData = rx.data, recData = rec.data;
 
   const openSheet = (s: 'notes' | 'fee') => { setDraft(s === 'notes' ? a.notes ?? '' : String(a.fee ?? '')); setSheet(s); };
+  // Save works only when the text was actually changed (a fee must also be filled in)
+  const canSave = sheet === 'fee' ? draft.trim() !== '' && draft.trim() !== String(a.fee ?? '') : draft.trim() !== (a.notes ?? '').trim();
   const save = async () => {
     setSaving(true);
     try {
@@ -170,7 +172,7 @@ export default function DoctorAppointmentScreen({ route, navigation }: any) {
       )}
 
       <BottomSheet visible={sheet === 'notes' || sheet === 'fee'} onClose={() => setSheet(null)} title={sheet === 'fee' ? 'Consultation fee' : 'Consultation notes'} subtitle={sheet === 'fee' ? 'Amount charged for this visit' : 'Visible in the pet’s medical history'}
-        footer={<Button title={saving ? 'Saving…' : 'Save'} disabled={saving} onPress={save} />}>
+        footer={<Button title={saving ? 'Saving…' : 'Save'} disabled={saving || !canSave} onPress={save} />}>
         {sheet === 'fee'
           ? <Field value={draft} onChangeText={setDraft} keyboardType="numeric" placeholder="e.g. 500" />
           : <Field value={draft} onChangeText={setDraft} multiline placeholder="Findings, treatment given, advice…" style={{ minHeight: 140, textAlignVertical: 'top' }} />}

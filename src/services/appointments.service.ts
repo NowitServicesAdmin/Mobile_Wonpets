@@ -79,6 +79,12 @@ export const appointmentsService = {
     const { data } = await api.put(`/appointments/${id}/reschedule`, { date, time });
     return mapAppointment(data.appointment);
   },
+
+  /** The vet proposed a new time (status Pending) - accept it. To decline, reschedule to another time. */
+  async acceptReschedule(id: string): Promise<Appointment> {
+    const { data } = await api.put(`/appointments/${id}/accept-reschedule`);
+    return mapAppointment(data.appointment);
+  },
 };
 
 export type PrescriptionView = {

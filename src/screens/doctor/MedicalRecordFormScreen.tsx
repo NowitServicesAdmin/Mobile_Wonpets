@@ -5,6 +5,7 @@ import { FormSkeleton } from '../../components/Skeletons';
 import { toast } from '../../components/WonPetsAlert';
 import { doctorService } from '../../services/doctor.service';
 import { errorMessage } from '../../services/api';
+import useFormDirty from '../../hooks/useFormDirty';
 
 const VISIT_TYPES = ['General', 'Vaccination', 'Surgery', 'Emergency', 'Follow Up']; // the backend's visit type list
 
@@ -16,6 +17,9 @@ export default function MedicalRecordFormScreen({ route, navigation }: any) {
   const [f, setF] = useState({ diagnosis: '', symptoms: '', treatment: '', visitType: 'General', notes: '' });
   const [saving, setSaving] = useState(false);
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
+  // New: a diagnosis or treatment. Edit: the same AND something changed.
+  const dirty = useFormDirty(f, `${recId ?? 'new'}|${loading}`);
+  const canSave = (!!f.diagnosis.trim() || !!f.treatment.trim()) && (!recId || dirty);
 
   useEffect(() => {
     doctorService.recordFor(appointmentId).then((r) => { if (r) { setRecId(r.id); setF({ diagnosis: r.diagnosis, symptoms: r.symptoms, treatment: r.treatment, visitType: r.visitType, notes: r.notes }); } })
@@ -44,7 +48,7 @@ export default function MedicalRecordFormScreen({ route, navigation }: any) {
           <Field label="Treatment" value={f.treatment} onChangeText={(t) => set({ treatment: t })} placeholder="What was done" {...multi} />
           <Field label="Notes" value={f.notes} onChangeText={(t) => set({ notes: t })} placeholder="Anything else worth remembering" {...multi} />
         </Card>
-        <Button title={saving ? 'Saving…' : 'Save record'} disabled={saving} onPress={save} />
+        <Button title={saving ? 'Saving…' : 'Save record'} disabled={saving || !canSave} onPress={save} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

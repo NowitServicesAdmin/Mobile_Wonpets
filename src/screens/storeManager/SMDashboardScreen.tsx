@@ -11,9 +11,14 @@ import { useRemote } from '../../hooks/useRemote';
 import { smService, SMPerformanceDays } from '../../services/storeManager.service';
 import { useStoreManager } from '../../context/StoreManagerContext';
 import PlanEndedBanner from '../../components/settings/PlanEndedBanner';
+import ProfileCompletionCard from '../../components/ProfileCompletionCard';
+import { useProfileCompletion } from '../../hooks/useProfileCompletion';
 
 type Icon = keyof typeof Ionicons.glyphMap;
 type Range = 'year' | '6m';
+
+/** Backend completion section -> page inside the store manager's Profile tab. */
+const SM_SECTION: Record<string, string> = { profile: 'profile', additional: 'store', documents: 'documents', kyc: 'kyc' };
 
 /** Same six shortcuts, in the same order, as the web dashboard's "Quick Actions". */
 const QUICK: { title: string; icon: Icon; tint: keyof typeof SM_TINT; go: string }[] = [
@@ -39,6 +44,7 @@ const pctOf = (v: number, total: number) => (total ? Math.round((v / total) * 10
 export default function SMDashboardScreen({ navigation }: any) {
   const { tick } = useStoreManager();
   const dash = useRemote(() => smService.dashboard(), [], tick);
+  const completion = useProfileCompletion();
   const [range, setRange] = useState<Range>('year');
   const [perfDays, setPerfDays] = useState<SMPerformanceDays>(30);
   const performance = useRemote(() => smService.performance(perfDays), [perfDays], tick);
@@ -84,9 +90,12 @@ export default function SMDashboardScreen({ navigation }: any) {
 
   return (
     <ScrollView className="flex-1 bg-cream" contentContainerClassName={SM_PAD}
-      refreshControl={<RefreshControl refreshing={dash.refreshing} onRefresh={dash.reload} tintColor={colors.primary} />}>
+      refreshControl={<RefreshControl refreshing={dash.refreshing} onRefresh={() => { dash.reload(); completion.refresh(); }} tintColor={colors.primary} />}>
 
       <PlanEndedBanner onRenew={() => navigation.navigate('SMProfile', { open: 'subscription', at: Date.now() })} />
+
+      <ProfileCompletionCard completion={completion.data}
+        onOpen={(focus) => navigation.navigate('SMProfile', { open: SM_SECTION[focus] ?? 'profile', at: Date.now() })} />
 
       <SMStatGrid stats={stats} />
 

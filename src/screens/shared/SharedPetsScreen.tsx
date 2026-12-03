@@ -98,7 +98,7 @@ function NotesBlock({ pet }: { pet: SharedPet }) {
             <Ionicons name={share ? 'checkbox' : 'square-outline'} size={20} color={colors.primary} />
             <Text className="text-xs text-ink flex-1" numberOfLines={1}>Share with {pet.ownerName}</Text>
           </Pressable>
-          <Button className="px-4 py-2" title={saving ? 'Saving…' : 'Add note'} onPress={add} disabled={saving} />
+          <Button className="px-4 py-2" title={saving ? 'Saving…' : 'Add note'} onPress={add} disabled={saving || !text.trim()} />
         </View>
       </View>
 

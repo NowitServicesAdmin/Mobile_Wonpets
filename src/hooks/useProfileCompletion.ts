@@ -1,0 +1,21 @@
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { settingsService, type ProfileCompletion } from '../services/settings.service';
+
+/** Profile completion from the backend (same numbers as the web). Re-checked every time the screen comes into focus,
+ *  so it updates right after the user saves something in their profile and comes back. */
+export function useProfileCompletion() {
+  const [data, setData] = useState<ProfileCompletion | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      setData(await settingsService.completion());
+    } catch {
+      // the card is optional - keep whatever we last had and stay quiet
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
+
+  return { data, refresh };
+}

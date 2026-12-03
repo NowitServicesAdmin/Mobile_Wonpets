@@ -8,6 +8,7 @@ import { toast } from '../../components/WonPetsAlert';
 import { AGE_OPTIONS, BREED_SUGGESTIONS, CATEGORY_EMOJI, CONDITIONS, Condition, PET_CATEGORIES, PRODUCT_CATEGORIES } from '../../data/resell';
 import { useResell } from '../../context/ResellContext';
 import { inr } from '../../utils/orders';
+import useFormDirty from '../../hooks/useFormDirty';
 
 const STEPS = [
   { label: 'Details', title: 'Tell us about it', sub: 'Basic information buyers will see first.', icon: 'document-text' },
@@ -43,6 +44,10 @@ export default function CreateListingScreen({ route, navigation }: any) {
   const [condition, setCondition] = useState<Condition>(editing?.condition ?? 'Good');
   const [quantity, setQuantity] = useState(editing?.quantity ?? 1);
   const [featured, setFeatured] = useState(editing?.isFeatured ?? false);
+  // Save works only when the price is valid and (when editing) something changed
+  const dirty = useFormDirty({ type, title, category, custom, breed, age, gender, brand, description, location, photos, price, original, condition, quantity, featured }, editing?.id ?? 'new');
+  const priceOk = Number(price) > 0 && !(original && Number(original) < Number(price));
+  const canSave = priceOk && (!editing || dirty);
   const { width } = useWindowDimensions();
   const tile = Math.floor((width - 32 - 32 - 24) / 3);
   const cur = STEPS[step - 1];
@@ -238,7 +243,7 @@ export default function CreateListingScreen({ route, navigation }: any) {
 
       <View className="flex-row gap-3 p-4 bg-white border-t border-line">
         {step > 1 && <Button className="flex-1" variant="neutral" title="Back" icon={<Ionicons name="arrow-back" size={17} color={colors.text} />} onPress={() => setStep((s) => s - 1)} />}
-        {step < 3 ? <Button className="flex-[2]" title="Next" icon={<Ionicons name="arrow-forward" size={17} color="#fff" />} onPress={next} /> : <Button className="flex-[2]" title={saving ? 'Saving…' : editing ? 'Save changes' : 'Publish listing'} icon={<Ionicons name="rocket" size={17} color="#fff" />} disabled={saving} onPress={submit} />}
+        {step < 3 ? <Button className="flex-[2]" title="Next" icon={<Ionicons name="arrow-forward" size={17} color="#fff" />} onPress={next} /> : <Button className="flex-[2]" title={saving ? 'Saving…' : editing ? 'Save changes' : 'Publish listing'} icon={<Ionicons name="rocket" size={17} color="#fff" />} disabled={saving || !canSave} onPress={submit} />}
       </View>
     </KeyboardAvoidingView>
   );

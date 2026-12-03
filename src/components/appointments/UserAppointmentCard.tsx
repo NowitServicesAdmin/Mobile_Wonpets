@@ -35,8 +35,10 @@ export function relativeDateLabel(a: Appointment): { text: string; soon: boolean
  * other joinable visits get a small Join pill, completed visits with a prescription get a small
  * prescription button. About 76px tall, so many more fit on screen.
  */
-export default function UserAppointmentCard({ item, highlight = false, onOpen, onJoin, onPrescription }: {
+export default function UserAppointmentCard({ item, highlight = false, onOpen, onJoin, onPrescription, onAccept }: {
   item: Appointment; highlight?: boolean; onOpen: () => void; onJoin?: () => void; onPrescription?: () => void;
+  /** Shown while the vet's proposed new time waits for the pet owner. */
+  onAccept?: () => void;
 }) {
   const when = relativeDateLabel(item);
   const emergency = item.mode === 'Emergency';
@@ -74,6 +76,18 @@ export default function UserAppointmentCard({ item, highlight = false, onOpen, o
           <Ionicons name="chevron-forward" size={16} color="#CDBFB0" />
         )}
       </Pressable>
+      {item.awaitingYou && (
+        <View className="mx-2.5 mb-2.5 flex-row items-center gap-2 bg-orange-100/70 rounded-xl pl-3 pr-1.5 py-1.5">
+          <Ionicons name="swap-horizontal" size={15} color={colors.primary} />
+          <Text className="flex-1 text-[12px] font-semibold text-ink" numberOfLines={2}>Your vet proposed this new time.</Text>
+          {!!onAccept && (
+            <Pressable onPress={onAccept} hitSlop={6} accessibilityRole="button" accessibilityLabel="Accept new time" className="flex-row items-center gap-1 bg-primary rounded-full px-3 py-1.5 active:opacity-80">
+              <Ionicons name="checkmark" size={14} color="#fff" />
+              <Text className="text-white text-[12px] font-extrabold">Accept</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
       {bigJoin && (
         <Pressable onPress={onJoin} accessibilityRole="button" accessibilityLabel="Join consultation"
           className="mx-2.5 mb-2.5 flex-row items-center justify-center gap-2 bg-primary rounded-full py-2.5 active:opacity-90">

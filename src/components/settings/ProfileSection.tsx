@@ -15,6 +15,7 @@ import { authService } from '../../services/auth.service';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useLanguage } from '../../context/LanguageContext';
+import useFormDirty from '../../hooks/useFormDirty';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -55,6 +56,9 @@ export default function ProfileSection() {
   const [langOpen, setLangOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [savedCount, setSavedCount] = useState(0);
+  // Save Changes works only when something was changed (and the name is filled in)
+  const dirty = useFormDirty({ name, gender, newPhoto, f }, `${infoLoaded}|${savedCount}`);
   useEffect(() => setF(info), [info]); // refresh once the server copy has loaded
 
   const pick = async () => {
@@ -78,6 +82,7 @@ export default function ProfileSection() {
       if (loc) await saveInfo(f); // address lives in Additional Information on the server
       await updateProfile({ name: name.trim(), gender, imageUri: newPhoto, ...(loc ? { location: loc } : {}) });
       setNewPhoto(undefined);
+      setSavedCount((n) => n + 1);
       WonPetsAlert.success('Profile Updated', 'Your profile has been updated successfully.');
     } catch (e) {
       WonPetsAlert.error('Could not update profile', errorMessage(e));
@@ -146,8 +151,8 @@ export default function ProfileSection() {
             <Field label="Door / Flat No" value={f.doorNo} onChangeText={(v) => setF((x) => ({ ...x, doorNo: v }))} placeholder="Enter Door / Flat No" />
             {!!f.location && (
               <View className="rounded-2xl bg-cream border border-line p-3.5 gap-2.5">
-                <View className="flex-row items-center gap-1.5"><Ionicons name="lock-closed" size={12} color={colors.muted} /><Text className="text-xs text-muted flex-1">Filled in from your location. Search again to change.</Text></View>
-                <Text className="text-[14px] font-semibold text-ink leading-5">{f.address}</Text>
+                <View className="flex-row items-center gap-1.5"><Ionicons name="lock-closed" size={12} color={colors.muted} /><Text className="text-xs text-muted flex-1">Filled in from your location. Edit Area / Street if it is not correct; the rest changes when you search again.</Text></View>
+                <Field label="Area / Street" value={f.address} onChangeText={(v) => setF((x) => ({ ...x, address: v }))} placeholder="Auto filled - edit if incorrect" multiline />
                 <View className="flex-row flex-wrap gap-2">
                   {[f.city, f.district, f.state, f.country, f.pincode].filter(Boolean).map((v, i) => (
                     <View key={`${v}-${i}`} className="bg-white border border-line rounded-full px-3 py-1"><Text className="text-xs font-semibold text-ink">{v}</Text></View>
@@ -170,7 +175,7 @@ export default function ProfileSection() {
         {langOpen && <View className="px-4 pb-4 border-t border-line pt-3"><LanguageSection /></View>}
       </View>
 
-      <Button disabled={saving || deleting} title={saving ? 'Saving…' : 'Save Changes'} icon={<Ionicons name="checkmark-circle-outline" size={19} color="#fff" />} onPress={save} />
+      <Button disabled={saving || deleting || !infoLoaded || !dirty || !name.trim()} title={saving ? 'Saving…' : 'Save Changes'} icon={<Ionicons name="checkmark-circle-outline" size={19} color="#fff" />} onPress={save} />
 
       {/* danger zone */}
       <Section icon="warning-outline" title="Delete account" tone="red">

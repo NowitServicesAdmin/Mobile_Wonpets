@@ -55,7 +55,7 @@ const EMPTY: Record<Tab, { emoji: string; title: string; body: string }> = {
 };
 
 export default function AppointmentsScreen({ navigation }: any) {
-  const { appointments, rescheduleAppointment, refreshAppointments, loaded } = usePets();
+  const { appointments, rescheduleAppointment, acceptReschedule, refreshAppointments, loaded } = usePets();
   const [refreshing, setRefreshing] = useState(false);
   const [q, setQ] = useState('');
   const [showSearch, setShowSearch] = useState(false);
@@ -169,6 +169,7 @@ export default function AppointmentsScreen({ navigation }: any) {
             onOpen={() => open(item)}
             onJoin={isJoinable(item) ? () => join(item) : undefined}
             onPrescription={item.status === 'Completed' && item.hasPrescription ? () => navigation.navigate('Prescription', { appointmentId: item.id }) : undefined}
+            onAccept={item.awaitingYou ? async () => { if (await acceptReschedule(item.id)) toast.success('New time accepted — your appointment is confirmed'); } : undefined}
           />
         )}
         ListFooterComponent={footer}
@@ -181,7 +182,7 @@ export default function AppointmentsScreen({ navigation }: any) {
 
       {resched && (
         <RescheduleSheet visible appointment={resched} onClose={() => setResched(null)}
-          onConfirm={async (patch) => { const ok = await rescheduleAppointment(resched.id, patch); if (ok) toast.success('Reschedule requested — your vet will confirm the new time'); return ok; }} />
+          onConfirm={async (patch) => { const ok = await rescheduleAppointment(resched.id, patch); if (ok) toast.success('Appointment rescheduled and confirmed'); return ok; }} />
       )}
     </View>
   );

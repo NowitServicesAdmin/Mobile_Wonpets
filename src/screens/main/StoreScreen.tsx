@@ -3,10 +3,12 @@ import { FlatList, Image, Keyboard, Pressable, ScrollView, Text, View } from 're
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
 import { Empty, T, cn } from '../../components/ui';
+import { useRememberedState } from '../../hooks/useRememberedState';
 import { Product } from '../../data/mock';
 import { CarouselSlide, Category, offersService, productsService } from '../../services/store.service';
 import OfferCarousel, { OfferTarget } from '../../components/store/OfferCarousel';
-import StoreFilterSheet, { StoreFilters, noStoreFilters, priceLabel, storeFilterCount } from '../../components/store/StoreFilterSheet';
+import StoreFilterSheet, { StoreFilters, noStoreFilters, storeFilterCount } from '../../components/store/StoreFilterSheet';
+import { SORT_OPTIONS, applyStoreFilters, hasPriceFilter, needsClientFilter, priceRangeLabel, sortStoreItems } from '../../utils/storeFilters';
 import LoadMoreFooter from '../../components/LoadMoreFooter';
 import { CategoryRowSkeleton, OfferCarouselSkeleton, ProductGridSkeleton } from '../../components/Skeletons';
 import { errorMessage } from '../../services/api';
@@ -75,9 +77,12 @@ export default function StoreScreen({ navigation, route }: any) {
   const offerCategory: string | undefined = route?.params?.category;
 
   const initialQ: string = route?.params?.q ?? ''; // set when another screen (e.g. the product page) hands over a search
-  const [q, setQ] = useState(initialQ);
-  const [search, setSearch] = useState(initialQ.trim());
-  const [filters, setFilters] = useState<StoreFilters>(noStoreFilters);
+  // search + filters are remembered, so opening a product and coming back (or leaving the screen and
+  // returning) keeps them; they only clear when the user taps Clear. A one-off offer view isn't remembered.
+  const remember = !offerStore;
+  const [q, setQ] = useRememberedState('store:q', initialQ, remember);
+  const [search, setSearch] = useState(q.trim());
+  const [filters, setFilters] = useRememberedState<StoreFilters>('store:filters', noStoreFilters, remember);
   const [sheet, setSheet] = useState(false);
   const [allCats, setAllCats] = useState<Category[]>([]);
   const [catsLoading, setCatsLoading] = useState(true);
@@ -101,6 +106,8 @@ export default function StoreScreen({ navigation, route }: any) {
   const subs = useMemo(() => (filters.cat ? allCats.filter((c) => c.parent === filters.cat) : []), [allCats, filters.cat]);
   // a sub-category narrows its parent; otherwise the main category
   const categoryId = filters.sub || filters.cat || undefined;
+  // min price / rating / discount / seller / stock / sort are applied on the phone (like the web), so they need the whole list at once
+  const clientSide = needsClientFilter(filters);
 
   const loadMeta = useCallback(() => {
     setCatsLoading(true); setSlidesLoading(true);
@@ -138,7 +145,7 @@ export default function StoreScreen({ navigation, route }: any) {
     else { setLoading(true); setLoadingMore(false); setMoreFailed(false); setFailed(false); }
     try {
       const r = await productsService.list({
-        page: p, limit: PAGE_SIZE, search, category: categoryId,
+        page: p, limit: clientSide ? 200 : PAGE_SIZE, search, category: categoryId,
         maxPrice: filters.maxPrice || undefined, storeManagerId: offerStore, onOffer: offerOnly || filters.onSale,
       });
       if (id !== reqId.current) return; // a newer request replaced this one
@@ -149,13 +156,13 @@ export default function StoreScreen({ navigation, route }: any) {
       if (append) { setMoreFailed(true); toast.error(errorMessage(e)); }
       else { setItems([]); setFailed(true); toast.error(errorMessage(e)); }
     } finally { if (id === reqId.current) { setLoading(false); setLoadingMore(false); } }
-  }, [search, categoryId, filters.maxPrice, filters.onSale, offerStore, offerOnly]);
+  }, [search, categoryId, filters.maxPrice, filters.onSale, offerStore, offerOnly, clientSide]);
   // any change to search / filters starts again from page 1
   useEffect(() => { load(1); }, [load]);
 
   const hasMore = page < totalPages;
   const loadMore = useCallback(() => {
-    if (loading || loadingMore || moreFailed || !hasMore) return;
+    if (clientSide || loading || loadingMore || moreFailed || !hasMore) return;
     load(page + 1, true);
   }, [loading, loadingMore, moreFailed, hasMore, page, load]);
 
@@ -200,6 +207,8 @@ export default function StoreScreen({ navigation, route }: any) {
   const filterCount = storeFilterCount(filters);
   const hasAnything = filterCount > 0 || !!search || !!offerStore;
   const storeName = items[0]?.source;
+  const shown = useMemo(() => (clientSide ? sortStoreItems(applyStoreFilters(items, filters), filters.sort) : items), [clientSide, items, filters]);
+  const shownTotal = clientSide ? shown.length : total;
   const activeCatName = allCats.find((c) => c.id === filters.cat)?.name;
   const heading = offerStore ? (offerOnly ? 'Products on Offer' : 'Store Products') : filters.sub ? allCats.find((c) => c.id === filters.sub)?.name : activeCatName ?? 'All Listings';
 
@@ -222,13 +231,13 @@ export default function StoreScreen({ navigation, route }: any) {
         contentContainerClassName="p-4 pb-8"
         columnWrapperClassName="gap-3"
         numColumns={2}
-        data={loading ? [] : items}
+        data={loading ? [] : shown}
         keyExtractor={(p) => p.id}
         refreshing={refreshing}
         onRefresh={async () => { setRefreshing(true); loadMeta(); await load(1); setRefreshing(false); }}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
-        ListFooterComponent={loading || failed ? undefined : <LoadMoreFooter loading={loadingMore} hasMore={hasMore} failed={moreFailed} onRetry={loadMore} total={total} noun="items" />}
+        ListFooterComponent={loading || failed ? undefined : <LoadMoreFooter loading={loadingMore} hasMore={clientSide ? false : hasMore} failed={moreFailed} onRetry={loadMore} total={shownTotal} noun="items" />}
         ListEmptyComponent={
           loading ? <ProductGridSkeleton count={6} />
           : failed ? <Empty emoji="📡" title="Couldn't load the store" body="Check your connection and pull down to try again." />
@@ -289,14 +298,21 @@ export default function StoreScreen({ navigation, route }: any) {
               </ScrollView>
             )}
 
-            {(filters.maxPrice > 0 || filters.onSale) && (
+            {(hasPriceFilter(filters) || filters.onSale || filters.minRating > 0 || filters.minDiscount > 0 || filters.stores.length > 0 || filters.inStock || filters.sort !== 'recommended') && (
               <View className="flex-row flex-wrap gap-2">
-                {filters.maxPrice > 0 && (
-                  <Pressable onPress={() => setFilters((f) => ({ ...f, maxPrice: 0 }))} className="flex-row items-center gap-1 bg-primary-soft rounded-full px-3 py-1.5"><Text className="text-xs font-bold text-primary-dark">{priceLabel(filters.maxPrice)}</Text><Ionicons name="close" size={13} color={colors.primaryDark} /></Pressable>
-                )}
-                {filters.onSale && (
-                  <Pressable onPress={() => setFilters((f) => ({ ...f, onSale: false }))} className="flex-row items-center gap-1 bg-primary-soft rounded-full px-3 py-1.5"><Text className="text-xs font-bold text-primary-dark">On sale</Text><Ionicons name="close" size={13} color={colors.primaryDark} /></Pressable>
-                )}
+                {([
+                  hasPriceFilter(filters) && { k: 'price', label: priceRangeLabel(filters), off: { minPrice: 0, maxPrice: 0 } },
+                  filters.minRating > 0 && { k: 'rating', label: `${filters.minRating}★ & up`, off: { minRating: 0 } },
+                  filters.minDiscount > 0 && { k: 'discount', label: `${filters.minDiscount}% off or more`, off: { minDiscount: 0 } },
+                  ...filters.stores.map((st) => ({ k: `store-${st}`, label: st, off: { stores: filters.stores.filter((x) => x !== st) } })),
+                  filters.inStock && { k: 'stock', label: 'In stock', off: { inStock: false } },
+                  filters.onSale && { k: 'sale', label: 'On sale', off: { onSale: false } },
+                  filters.sort !== 'recommended' && { k: 'sort', label: `Sort: ${SORT_OPTIONS.find((o) => o.value === filters.sort)?.label ?? ''}`, off: { sort: 'recommended' as const } },
+                ].filter(Boolean) as { k: string; label: string; off: Partial<StoreFilters> }[]).map((t) => (
+                  <Pressable key={t.k} onPress={() => setFilters((f) => ({ ...f, ...t.off }))} accessibilityLabel={`Remove ${t.label}`} className="flex-row items-center gap-1 bg-primary-soft rounded-full px-3 py-1.5">
+                    <Text className="text-xs font-bold text-primary-dark">{t.label}</Text><Ionicons name="close" size={13} color={colors.primaryDark} />
+                  </Pressable>
+                ))}
               </View>
             )}
 
@@ -304,14 +320,14 @@ export default function StoreScreen({ navigation, route }: any) {
               <Text className={T.h2}>{heading}</Text>
               <View className="flex-row items-baseline gap-3">
                 {filterCount > 0 && <Pressable hitSlop={8} onPress={() => setFilters(noStoreFilters)}><Text className="text-primary font-bold text-[13px]">Clear filters</Text></Pressable>}
-                {!loading && !failed && <Text className={T.small}>{total} {total === 1 ? 'item' : 'items'}</Text>}
+                {!loading && !failed && <Text className={T.small}>{shownTotal} {shownTotal === 1 ? 'item' : 'items'}</Text>}
               </View>
             </View>
           </View>
         }
         renderItem={({ item }) => <ProductCard item={item} navigation={navigation} />}
       />
-      <StoreFilterSheet visible={sheet} value={filters} categories={allCats} onClose={() => setSheet(false)} onApply={applyFilters} />
+      <StoreFilterSheet visible={sheet} value={filters} categories={allCats} items={items} onClose={() => setSheet(false)} onApply={applyFilters} />
     </View>
   );
 }

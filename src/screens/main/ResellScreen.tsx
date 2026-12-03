@@ -5,6 +5,7 @@ import { colors } from "../../theme";
 import { Empty, Gradient, SectionHeader, T, cn } from "../../components/ui";
 import SearchBar from "../../components/common/SearchBar";
 import FilterChips from "../../components/common/FilterChips";
+import { useRememberedState } from "../../hooks/useRememberedState";
 import { ListingCard } from "../../components/resell/ListingBits";
 import FilterSheet, {
   Filters,
@@ -187,14 +188,16 @@ export default function ResellScreen({ navigation }: any) {
   const { listings, favourites, recent, loading, refresh } = useResell();
   const { unreadByKind } = useChat();
   const { place: live } = useLiveLocation();
-  const [q, setQ] = useState("");
-  const [tab, setTab] = useState<string>("All");
-  const [subTab, setSubTab] = useState<string>("All"); // Dogs / Cats / ... under the Pets tab
-  const [filters, setFilters] = useState<Filters>(noFilters);
+  // Search, tabs, filters and sort are remembered: opening a listing and coming back (or leaving this
+  // screen and returning) keeps them. They only clear when the user taps Reset / the clear buttons.
+  const [q, setQ] = useRememberedState("resell:q", "");
+  const [tab, setTab] = useRememberedState<string>("resell:tab", "All");
+  const [subTab, setSubTab] = useRememberedState<string>("resell:subTab", "All"); // Dogs / Cats / ... under the Pets tab
+  const [filters, setFilters] = useRememberedState<Filters>("resell:filters", noFilters);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [sort, setSort] = useState<(typeof SORT_OPTIONS)[number]>("Recommended");
-  const [recentOnly, setRecentOnly] = useState(false);
-  const [onlySaved, setOnlySaved] = useState(false);
+  const [sort, setSort] = useRememberedState<(typeof SORT_OPTIONS)[number]>("resell:sort", "Recommended");
+  const [recentOnly, setRecentOnly] = useRememberedState("resell:recentOnly", false);
+  const [onlySaved, setOnlySaved] = useRememberedState("resell:onlySaved", false);
   const [scanning, setScanning] = useState(false); // "search by photo" in progress
   const [photo, setPhoto] = useState<{ term: string; items: VisualSearchItem[] } | null>(null); // everything spotted in the last photo
   const open = (id: string) => navigation.navigate("ListingDetail", { id });
@@ -240,6 +243,7 @@ export default function ResellScreen({ navigation }: any) {
       "Price: Low to High": (a, b) => a.price - b.price,
       "Price: High to Low": (a, b) => b.price - a.price,
       "Most Viewed": (a, b) => b.views - a.views,
+      "Newest Arrivals": newest,
     };
     return out.sort(by[sort]);
   }, [available, q, tab, subTab, filters, sort, onlySaved, recentOnly, favourites]);

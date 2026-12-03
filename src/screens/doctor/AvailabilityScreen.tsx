@@ -22,7 +22,8 @@ const MODES: { key: keyof DoctorSchedule['capabilities']; label: string; hint: s
 export default function AvailabilityScreen({ navigation }: any) {
   const [s, setS] = useState<DoctorSchedule | null>(null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => { doctorService.schedule().then(setS).catch((e) => toast.error(errorMessage(e))); }, []);
+  const [orig, setOrig] = useState(''); // the schedule as loaded, to tell whether anything changed
+  useEffect(() => { doctorService.schedule().then((d) => { setS(d); setOrig(JSON.stringify(d)); }).catch((e) => toast.error(errorMessage(e))); }, []);
   if (!s) return <FormSkeleton fields={4} />;
   const set = (p: Partial<DoctorSchedule>) => setS({ ...s, ...p });
   const toggleDay = (d: number) => set({ workingDays: s.workingDays.includes(d) ? s.workingDays.filter((x) => x !== d) : [...s.workingDays, d].sort() });
@@ -70,7 +71,7 @@ export default function AvailabilityScreen({ navigation }: any) {
         ))}
       </Card>
 
-      <Button title={saving ? 'Saving…' : 'Save availability'} disabled={saving} onPress={save} />
+      <Button title={saving ? 'Saving…' : 'Save availability'} disabled={saving || JSON.stringify(s) === orig} onPress={save} />
     </ScrollView>
   );
 }

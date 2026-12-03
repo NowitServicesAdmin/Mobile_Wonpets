@@ -4,6 +4,7 @@ import { colors } from "../../theme";
 import PetHeroBanner, { ApptStats } from "../../components/dashboard/PetHeroBanner";
 // import NextAppointmentCard from "../../components/dashboard/NextAppointmentCard";
 import PlanEndedBanner from "../../components/settings/PlanEndedBanner";
+import { useProfileCompletion } from "../../hooks/useProfileCompletion";
 import QuickActions from "../../components/dashboard/QuickActions";
 import MyPetsSection from "../../components/dashboard/MyPetsSection";
 import TodaysSchedule from "../../components/dashboard/TodaysSchedule";
@@ -59,6 +60,7 @@ const pickNext = (list: Appointment[]): Appointment | null => {
 
 export default function DashboardScreen({ navigation, route }: any) {
   const { user } = useAuth();
+  const completion = useProfileCompletion();
   const { orders, refreshOrders } = useCart();
   const {
     pets,
@@ -115,11 +117,22 @@ export default function DashboardScreen({ navigation, route }: any) {
     <ScrollView
       className="flex-1 bg-cream"
       contentContainerClassName="p-3.5 gap-3 pb-8"
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={async () => { await Promise.all([refreshAll(), refreshOrders()]); }} tintColor={colors.primary} />}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={async () => { await Promise.all([refreshAll(), refreshOrders(), completion.refresh()]); }} tintColor={colors.primary} />}
     >
       <PlanEndedBanner onRenew={() => navigation.navigate('Settings', { open: 'subscription', at: Date.now() })} />
 
-      <PetHeroBanner userName={user?.name} pets={pets} stats={stats} />
+      {/* owner profile: the owner's Profile page holds the name / contact / address fields and the Documents page the ID proof */}
+      <PetHeroBanner
+        userName={user?.name}
+        pets={pets}
+        stats={stats}
+        profileComplete={completion.data ? completion.data.completed : true}
+        profilePercent={completion.data?.percentage ?? 0}
+        onProfile={() => {
+          const next = completion.data?.sections.find((s) => !s.completed)?.focus;
+          navigation.navigate("Settings", { open: next === "documents" ? "documents" : "profile", at: Date.now() });
+        }}
+      />
 
       {/* main shortcuts sit right under the hero so they are visible without scrolling */}
       <QuickActions

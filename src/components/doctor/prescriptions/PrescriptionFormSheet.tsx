@@ -6,6 +6,7 @@ import { errorMessage } from '../../../services/api';
 import { doctorService } from '../../../services/doctor.service';
 import type { Medicine, Prescription } from './PrescriptionCard';
 
+import useFormDirty from '../../../hooks/useFormDirty';
 const blankMed = (): Medicine => ({ name: '', dosage: '', frequency: '', duration: '', notes: '', startDate: '', reminderTimes: [] });
 const input = 'bg-white border border-orange-200 rounded-xl px-3 py-2.5 text-[14px] text-slate-900';
 const toIso = (d?: string) => (d ? d.substring(0, 10) : '');
@@ -58,11 +59,24 @@ export default function PrescriptionFormSheet({ visible, onClose, onSaved, initi
 
   const setMed = (i: number, patch: Partial<Medicine>) => setMeds((all) => all.map((m, j) => (j === i ? { ...m, ...patch } : m)));
   const selected = appointment ?? appointments.find((a) => a.id === appointmentId);
+  // New: appointment + diagnosis + a medicine. Update: the same AND something changed.
+  const dirty = useFormDirty({ appointmentId, diagnosis, symptoms, instructions, followUpDate, status, meds }, `${visible}|${initial?._id ?? 'new'}`);
+  const canSave = !!appointmentId && !!diagnosis.trim() && meds.some((m) => m.name.trim()) && (!initial || dirty);
 
   const submit = async () => {
     if (!appointmentId) return toast.error('Select an appointment');
     if (!diagnosis.trim()) return toast.error('Enter a diagnosis');
-    const medicines = meds.filter((m) => m.name.trim());
+    const medicines = meds
+      .filter((m) => m.name.trim())
+      .map((m) => ({
+        name: m.name,
+        dosage: m.dosage ?? '',
+        frequency: m.frequency ?? '',
+        duration: m.duration ?? '',
+        notes: m.notes ?? '',
+        startDate: m.startDate ?? '',
+        reminderTimes: m.reminderTimes ?? [],
+      }));
     if (!medicines.length) return toast.error('Add at least one medicine');
     if (followUpDate && !/^\d{4}-\d{2}-\d{2}$/.test(followUpDate)) return toast.error('Follow-up date must be YYYY-MM-DD');
     const body = { appointmentId, diagnosis, symptoms, instructions, followUpDate: followUpDate || undefined, status, medicines };
@@ -186,7 +200,7 @@ export default function PrescriptionFormSheet({ visible, onClose, onSaved, initi
             <Pressable onPress={onClose} className="flex-1 py-3 rounded-xl border border-orange-200 bg-white items-center active:opacity-80">
               <Text className="font-semibold text-slate-700">Cancel</Text>
             </Pressable>
-            <Pressable onPress={submit} disabled={saving} className={`flex-1 py-3 rounded-xl bg-primary items-center active:opacity-80 ${saving ? 'opacity-60' : ''}`}>
+            <Pressable onPress={submit} disabled={saving || !canSave} className={`flex-1 py-3 rounded-xl bg-primary items-center active:opacity-80 ${saving || !canSave ? 'opacity-60' : ''}`}>
               <Text className="font-bold text-white">{saving ? 'Saving…' : initial ? 'Update' : 'Save Prescription'}</Text>
             </Pressable>
           </View>

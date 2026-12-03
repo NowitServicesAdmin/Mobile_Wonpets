@@ -43,7 +43,7 @@ function WriteReviewSheet({ visible, productId, onClose }: { visible: boolean; p
               className="border-[1.5px] border-line rounded-2xl px-4 py-3 text-[15px] text-ink min-h-[110px] bg-white" />
             <Text className={cn('text-right text-xs mt-1', text.length > 450 ? 'text-red' : 'text-muted')}>{text.length}/500</Text>
           </View>
-          <Button title={busy ? 'Submitting…' : 'Submit review'} disabled={busy} onPress={submit} />
+          <Button title={busy ? 'Submitting…' : 'Submit review'} disabled={busy || !rating} onPress={submit} />
         </View>
       </KeyboardAvoidingView>
     </Modal>

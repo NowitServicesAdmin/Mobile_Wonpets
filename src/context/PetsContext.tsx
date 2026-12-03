@@ -63,7 +63,10 @@ type Ctx = {
   toggleFavorite: (id: string) => void;
   /** Insert / replace an appointment returned by the API (after booking). */
   upsertAppointment: (a: Appointment) => void;
+  /** Pet owner picks a new time - the server confirms it straight away. */
   rescheduleAppointment: (id: string, patch: { isoDate: string; time: string }) => Promise<boolean>;
+  /** The vet proposed a new time (Pending) - accept it so the appointment is Confirmed. */
+  acceptReschedule: (id: string) => Promise<boolean>;
   /** Today's merged schedule for one pet (daily plan + own tasks + one-offs + medicine + appointments). */
   scheduleFor: (petId: string) => ScheduleItem[];
   completeTask: (item: ScheduleItem) => void;
@@ -240,15 +243,27 @@ export function PetsProvider({ children }: { children: React.ReactNode }) {
   const upsertAppointment = (a: Appointment) =>
     setAppointments((x) => (x.some((y) => y.id === a.id) ? x.map((y) => (y.id === a.id ? a : y)) : [a, ...x]));
 
-  // the vet has to confirm the new time again (the backend sets the status back to Pending)
+  // when the pet owner reschedules, the backend confirms the new time straight away
   const rescheduleAppointment: Ctx["rescheduleAppointment"] = async (id, { isoDate, time }) => {
     try {
       const updated = await appointmentsService.reschedule(id, isoDate, time);
       // the reschedule response is not populated - keep the pet / doctor details we already have
-      setAppointments((x) => x.map((a) => (a.id === id ? { ...a, date: updated.date, isoDate: updated.isoDate, time: updated.time, time24: updated.time24, status: updated.status } : a)));
+      setAppointments((x) => x.map((a) => (a.id === id ? { ...a, date: updated.date, isoDate: updated.isoDate, time: updated.time, time24: updated.time24, status: updated.status, awaitingYou: updated.awaitingYou } : a)));
       return true;
     } catch (e) {
       toast.error(errorMessage(e, "Could not reschedule."));
+      return false;
+    }
+  };
+
+  // the vet proposed a new time (Pending) - accepting it confirms the appointment
+  const acceptReschedule: Ctx["acceptReschedule"] = async (id) => {
+    try {
+      const updated = await appointmentsService.acceptReschedule(id);
+      setAppointments((x) => x.map((a) => (a.id === id ? { ...a, status: updated.status, awaitingYou: updated.awaitingYou } : a)));
+      return true;
+    } catch (e) {
+      toast.error(errorMessage(e, "Could not accept the new time."));
       return false;
     }
   };
@@ -365,7 +380,7 @@ export function PetsProvider({ children }: { children: React.ReactNode }) {
         pets, appointments, dailyTasks, ownerTasks, loading, loaded,
         refreshAll, refreshAppointments, refreshSchedule, syncQuiet, loadDailyTasks, dailyTasksFor,
         addPet, updatePet, deletePet, toggleFavorite,
-        upsertAppointment, rescheduleAppointment,
+        upsertAppointment, rescheduleAppointment, acceptReschedule,
         scheduleFor, completeTask, isDailyEnabled, setDailyEnabled,
         createOwnerTask, updateOwnerTask, deleteOwnerTask, createSchedule,
       }}

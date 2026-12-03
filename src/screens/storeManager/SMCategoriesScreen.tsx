@@ -68,6 +68,8 @@ export default function SMCategoriesScreen({ navigation }: any) {
   const startAdd = (parent = '') => { setEditing(null); setImage(undefined); setForm({ ...blank, type: parent ? 'pet' : 'product', parent }); setOpen(true); };
   const startEdit = (c: SMCategory) => { setEditing(c); setImage(undefined); setForm({ name: c.name, description: c.description, type: c.type, parent: c.parent }); setOpen(true); };
 
+  // Create: needs a name. Edit: needs a name AND a change.
+  const canSave = !!form.name.trim() && (!editing || form.name !== editing.name || form.description !== editing.description || form.type !== editing.type || form.parent !== editing.parent);
   const save = async () => {
     if (!form.name.trim()) return toast.error('Category name is required');
     setSaving(true);
@@ -162,7 +164,7 @@ export default function SMCategoriesScreen({ navigation }: any) {
       
       <BottomSheet visible={open} onClose={() => setOpen(false)} title={editing ? 'Edit Category' : form.parent ? 'New Subcategory' : 'New Category'}
         subtitle={editing ? editing.name : 'Organise products and pets'}
-        footer={<Button disabled={saving} title={saving ? 'Saving…' : editing ? 'Save Changes' : 'Create Category'} onPress={save} />}>
+        footer={<Button disabled={saving || !canSave} title={saving ? 'Saving…' : editing ? 'Save Changes' : 'Create Category'} onPress={save} />}>
         <Field label="Category name" value={form.name} onChangeText={(name) => setForm((x) => ({ ...x, name }))} placeholder="e.g. Dog Food" />
         <ChoiceRow label="Type" value={form.type} disabled={lockType}
           onChange={(type) => setForm((x) => ({ ...x, type, parent: type === 'pet' ? x.parent : '' }))}

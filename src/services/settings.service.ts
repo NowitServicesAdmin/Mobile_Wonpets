@@ -46,7 +46,17 @@ const mergePrefs = (server: any): NotificationPrefs => {
   return base;
 };
 
+/** What `GET /settings/completion` returns - the same numbers the web dashboard shows. */
+export type ProfileCompletionSection = { key: string; label: string; focus: string; total: number; done: number; completed: boolean; missing: string[] };
+export type ProfileCompletion = { percentage: number; completed: boolean; sections: ProfileCompletionSection[] };
+
 export const settingsService = {
+  /** Profile completion for the signed-in user (null if the server could not work it out). */
+  async completion(): Promise<ProfileCompletion | null> {
+    const { data } = await api.get('/settings/completion');
+    return data?.success ? { percentage: Number(data.percentage) || 0, completed: !!data.completed, sections: data.sections || [] } : null;
+  },
+
   /* ------------------------------ additional info ------------------------------ */
   async getInfo(): Promise<AdditionalInfo> {
     const { data } = await api.get('/settings/additional');

@@ -56,6 +56,11 @@ export default function ManageTasksScreen({ navigation, route }: any) {
     setForm({ title: t.title, description: t.description, date: '', time: t.time, repeatDaily: true, endDate: t.endDate ?? '' });
   };
 
+  // Create: title, date and time filled. Edit: title and time filled AND something changed.
+  const editTask = editingId ? ownerTasks.find((t) => t.id === editingId) : undefined;
+  const taskChanged = !editTask || form.title !== editTask.title || form.description !== editTask.description || form.time !== editTask.time || (form.endDate || '') !== (editTask.endDate ?? '');
+  const canSave = editingId ? !!form.title.trim() && !!form.time && taskChanged : !!form.title.trim() && !!form.time && !!form.date;
+
   const create = async () => {
     if (!form.title.trim() || !form.time || !form.date) { toast.error('Title, date and time are required.'); return; }
     if (form.repeatDaily) {
@@ -222,7 +227,7 @@ export default function ManageTasksScreen({ navigation, route }: any) {
 
               <View className="flex-row gap-2.5 mt-1">
                 <Button className="flex-1 py-3" variant="neutral" title="Cancel" onPress={cancelForm} />
-                <Button className="flex-1 py-3" title={editingId ? 'Save Changes' : 'Create Task'} onPress={editingId ? update : create} />
+                <Button className="flex-1 py-3" title={editingId ? 'Save Changes' : 'Create Task'} disabled={!canSave} onPress={editingId ? update : create} />
               </View>
             </View>
           )}

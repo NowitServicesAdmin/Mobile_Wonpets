@@ -108,6 +108,8 @@ export default function PetProfileScreen({ route, navigation }: any) {
   const lastLabel = detail.lastCheckDate ? isoToDDMM(detail.lastCheckDate) : last ? last.date : 'No Records';
   const nextLabel = detail.nextVisit ? isoToDDMM(detail.nextVisit) : next ? next.date : 'No Appointment';
 
+  // Save is enabled only when the name is filled in and something differs from the saved pet
+  const editChanged = form.name.trim() !== pet.name || form.breed.trim() !== pet.breed || form.weight !== pet.weight.replace(/[^\d.]/g, '') || form.gender !== pet.gender;
   const openEdit = () => { setForm({ name: pet.name, breed: pet.breed, weight: pet.weight.replace(/[^\d.]/g, ''), gender: pet.gender }); setEditing(true); };
   const saveEdit = async () => {
     if (!form.name.trim()) return toast.error('Pet name is required');
@@ -200,7 +202,7 @@ export default function PetProfileScreen({ route, navigation }: any) {
             <View><Text className="font-bold text-ink mb-1.5">Gender</Text>
               <View className="flex-row gap-2">{['Male', 'Female'].map((g) => <Chip key={g} label={g} active={form.gender === g} onPress={() => setForm((f) => ({ ...f, gender: g }))} />)}</View>
             </View>
-            <Button title="Save changes" onPress={saveEdit} />
+            <Button title="Save changes" disabled={!form.name.trim() || !editChanged} onPress={saveEdit} />
           </View>
         </KeyboardAvoidingView>
       </Modal>

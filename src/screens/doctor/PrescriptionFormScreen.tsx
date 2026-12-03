@@ -10,6 +10,7 @@ import { doctorService } from '../../services/doctor.service';
 import type { RxMedicine } from '../../services/doctor.mappers';
 import { errorMessage } from '../../services/api';
 import { todayInputValue } from '../../utils/petAge';
+import useFormDirty from '../../hooks/useFormDirty';
 
 const blank = (): RxMedicine => ({ name: '', dosage: '', frequency: '', duration: '', notes: '' });
 
@@ -24,6 +25,9 @@ export default function PrescriptionFormScreen({ route, navigation }: any) {
   const [followUp, setFollowUp] = useState('');
   const [meds, setMeds] = useState<RxMedicine[]>([blank()]);
   const [saving, setSaving] = useState(false);
+  // New: diagnosis + one medicine. Edit: the same AND something changed.
+  const dirty = useFormDirty({ diagnosis, symptoms, instructions, followUp, meds }, `${rxId ?? 'new'}|${loading}`);
+  const canSave = !!diagnosis.trim() && meds.some((m) => m.name.trim()) && (!rxId || dirty);
 
   useEffect(() => {
     doctorService.prescriptionFor(appointmentId).then((p) => {
@@ -80,7 +84,7 @@ export default function PrescriptionFormScreen({ route, navigation }: any) {
           <DateFields label="Follow-up date (optional)" value={followUp} onChange={setFollowUp} min={todayInputValue()} hint="The owner and your follow-up list are reminded." />
         </Card>
 
-        <Button title={saving ? 'Saving…' : rxId ? 'Save changes' : 'Issue prescription'} disabled={saving} onPress={save} />
+        <Button title={saving ? 'Saving…' : rxId ? 'Save changes' : 'Issue prescription'} disabled={saving || !canSave} onPress={save} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

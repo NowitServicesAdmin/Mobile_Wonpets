@@ -15,7 +15,7 @@ export const CATEGORY_EMOJI: Record<string, string> = {
   Dog: '🐕', Cat: '🐈', Bird: '🦜', 'Aquatic Pet': '🐠', 'Small Pet': '🐇', Reptile: '🦎',
   Food: '🍖', Accessories: '🎀', Toys: '🧸', Medicine: '💊', Health: '🩺', Grooming: '✂️', Beds: '🛏️', Cages: '🏠', Clothing: '👕', Others: '📦',
 };
-export const SORT_OPTIONS = ['Recommended', 'Price: Low to High', 'Price: High to Low', 'Most Viewed'] as const; // same as the web; Recommended = nearest first
+export const SORT_OPTIONS = ['Recommended', 'Price: Low to High', 'Price: High to Low', 'Most Viewed', 'Newest Arrivals'] as const; // same as the web; Recommended = nearest first
 /** Distance from the buyer (km) - same ranges as the web. "20+" means farther than 20 km. */
 export const DISTANCE_OPTIONS = [
   { value: 'any', label: 'Any distance' },

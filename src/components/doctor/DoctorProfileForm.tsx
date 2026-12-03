@@ -11,6 +11,7 @@ import { errorMessage } from '../../services/api';
 import { authService } from '../../services/auth.service';
 import { useAuth } from '../../context/AuthContext';
 import { useDoctor } from '../../context/DoctorContext';
+import useFormDirty from '../../hooks/useFormDirty';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -26,6 +27,9 @@ export default function DoctorProfileForm() {
   const [phone, setPhone] = useState('');
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [savedCount, setSavedCount] = useState(0);
+  // Save works only when something changed (and the name is filled in)
+  const dirty = useFormDirty({ name, gender, newPhoto, email, phone }, savedCount);
 
   // a saved e-mail / mobile is locked for good; the missing one can be added once
   const emailLocked = !!user?.email;
@@ -54,6 +58,7 @@ export default function DoctorProfileForm() {
     try {
       await updateProfile({ name: name.trim(), gender, imageUri: newPhoto, email: addEmail, phone: addPhone });
       setNewPhoto(undefined); setEmail(''); setPhone('');
+      setSavedCount((n) => n + 1);
       refreshProfile(); // the header / hero pick up the new name + photo
       WonPetsAlert.success('Profile Updated', 'Your profile has been updated successfully.');
     } catch (e) {
@@ -115,7 +120,7 @@ export default function DoctorProfileForm() {
         </View>
       </FormCard>
 
-      <Button disabled={saving || deleting} title={saving ? 'Saving…' : 'Save Changes'} icon={<Ionicons name="checkmark-circle-outline" size={19} color="#fff" />} onPress={save} />
+      <Button disabled={saving || deleting || !dirty || !name.trim()} title={saving ? 'Saving…' : 'Save Changes'} icon={<Ionicons name="checkmark-circle-outline" size={19} color="#fff" />} onPress={save} />
 
       <FormCard icon="warning-outline" title="Delete account" tone="red">
         <Text className={T.body}>Delete your account. You can restore it by logging in within 90 days. After that, your account and all of its data, including your schedule, prescriptions and records, are permanently removed.</Text>

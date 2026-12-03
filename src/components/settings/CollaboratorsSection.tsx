@@ -41,6 +41,11 @@ function CollaboratorSheet({ visible, editing, onClose }: { visible: boolean; ed
   }, [q]);
   const toggle = (id: string) => setPetIds((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
+  // Invite: a user, pets and a valid period. Edit: the same AND something changed.
+  const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+  const changed = !editing || !sameIds(petIds, editing.petIds ?? []) || start !== (editing.startDate ?? '') || end !== (editing.endDate ?? '');
+  const canSave = (!!editing || !!user) && petIds.length > 0 && !!start && !!end && end >= start && changed;
+
   const submit = async () => {
     if (!editing && !user) return toast.error('Select a user to invite');
     if (!petIds.length) return toast.error('Select at least one pet');
@@ -97,7 +102,7 @@ function CollaboratorSheet({ visible, editing, onClose }: { visible: boolean; ed
             </View>
             <View className="rounded-2xl border border-orange-100 bg-primary-soft/50 p-3.5"><Text className="text-sm font-bold text-ink">Full access included</Text><Text className={T.small + ' mt-1'}>Once accepted, your collaborator can view the selected pets' details, appointments, prescriptions, medical records and orders.</Text></View>
             <View className="gap-3"><Text className="font-bold text-ink">Access period</Text><DateFields label="Start date" value={start} onChange={setStart} min={editing ? undefined : todayInputValue()} /><DateFields label="End date" value={end} onChange={setEnd} min={start || undefined} /></View>
-            <Button disabled={saving} title={saving ? 'Saving…' : editing ? 'Save changes' : 'Send invitation'} onPress={submit} />
+            <Button disabled={saving || !canSave} title={saving ? 'Saving…' : editing ? 'Save changes' : 'Send invitation'} onPress={submit} />
           </ScrollView>
         </View>
       </KeyboardAvoidingView>

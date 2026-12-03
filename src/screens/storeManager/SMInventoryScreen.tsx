@@ -45,6 +45,8 @@ export default function SMInventoryScreen() {
   const page = useInfiniteSlice(list, 10, `${search}|${filter}`);
 
   const open = (p: SMProduct) => { setEdit(p); setStock(String(p.stock)); setAvail(p.status); };
+  // Save works only when the stock is filled in and stock or availability actually changed
+  const canSave = !!edit && stock !== '' && (Number(stock) !== edit.stock || avail !== edit.status);
   const save = async () => {
     if (!edit) return;
     if (stock === '') return toast.error('Stock is required');
@@ -129,7 +131,7 @@ export default function SMInventoryScreen() {
       />
 
       <BottomSheet visible={!!edit} onClose={() => setEdit(null)} title="Update Inventory"
-        footer={<Button disabled={saving} title={saving ? 'Saving...' : 'Save Changes'} onPress={save} />}>
+        footer={<Button disabled={saving || !canSave} title={saving ? 'Saving...' : 'Save Changes'} onPress={save} />}>
         <View className="bg-white rounded-2xl border border-line p-3 gap-2.5">
           <View><Text className="text-[12px] font-semibold text-muted mb-1">Product</Text><Text className="font-bold text-ink">{edit?.name}</Text></View>
           <View>

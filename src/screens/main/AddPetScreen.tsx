@@ -13,6 +13,7 @@ import { animalTypes, breedsByType, speciesEmoji } from "../../data/animals";
 import { petsService } from "../../services/pets.service";
 import { usePets } from "../../context/PetsContext";
 import { formatAgeFromDob, getPetAgeLabel, todayInputValue } from "../../utils/petAge";
+import useFormDirty from "../../hooks/useFormDirty";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -57,6 +58,10 @@ export default function AddPetScreen({ navigation, route }: any) {
   const [tried, setTried] = useState(false); // shows the red "required" hints after the first Add / Save tap
   const [apiBreeds, setApiBreeds] = useState<string[]>([]);
   const [customBreeds, setCustomBreeds] = useState<Record<string, string[]>>({});
+  // Add: every required field filled. Edit: filled AND something changed.
+  const dirty = useFormDirty({ name, dob, gender, animalType, breed, weight, image }, editing?.id ?? "new");
+  const filled = !!name.trim() && !!dob && !!gender && !!animalType && !!breed && Number(weight) > 0;
+  const canSave = filled && (!editing || dirty);
 
   useEffect(() => {
     navigation.setOptions({ title: editing ? `Edit ${editing.name}` : "Add New Pet" });
@@ -85,6 +90,11 @@ export default function AddPetScreen({ navigation, route }: any) {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, aspect: [1, 1], quality: 0.7 });
     if (!res.canceled) setImage(res.assets[0].uri);
   };
+
+  // a photo can be taken back out: Add = remove it; Edit = undo a newly picked photo (the saved one stays)
+  const isNewPhoto = !!image && !/^https?:/i.test(image);
+  const canRemovePhoto = editing ? isNewPhoto : !!image;
+  const removePhoto = () => setImage(editing ? editing.image : undefined);
 
   const err = {
     name: tried && !name.trim() ? "Please enter your pet's name." : "",
@@ -133,6 +143,15 @@ export default function AddPetScreen({ navigation, route }: any) {
             <Text numberOfLines={1} className="text-[19px] font-black text-ink mt-2">{name.trim() || (editing ? "Your pet" : "Your new pet")}</Text>
             <Text numberOfLines={1} className="text-[13px] text-muted">{[animalType, breed].filter(Boolean).join(" · ") || "Tell us about your pet"}</Text>
             <Text className="text-[12px] text-primary font-semibold mt-1">{image ? "Tap the photo to change it" : "Tap to add a photo"}</Text>
+            {canRemovePhoto && (
+              <Pressable
+                onPress={removePhoto} hitSlop={8} accessibilityRole="button" accessibilityLabel={editing ? "Undo new photo" : "Remove photo"}
+                className="flex-row items-center gap-1.5 mt-2 px-3.5 py-2 rounded-full border border-red bg-white active:opacity-70"
+              >
+                <Ionicons name="trash-outline" size={15} color={colors.red} />
+                <Text className="text-[12.5px] font-bold text-red">{editing ? "Undo new photo" : "Remove photo"}</Text>
+              </Pressable>
+            )}
           </View>
 
           {/* basics */}
@@ -226,7 +245,7 @@ export default function AddPetScreen({ navigation, route }: any) {
         {/* action bar stays visible while scrolling */}
         <View style={{ paddingBottom: Math.max(insets.bottom, 12) }} className="flex-row gap-3 px-4 pt-3 bg-white border-t border-line">
           <Button className="flex-1" variant="neutral" title="Cancel" onPress={() => navigation.goBack()} />
-          <Button className="flex-1" title={saving ? "Saving…" : editing ? "Save Changes" : "Add Pet"} disabled={saving} icon={saving ? undefined : <Ionicons name={editing ? "checkmark-circle-outline" : "add-circle-outline"} size={19} color="#fff" />} onPress={save} />
+          <Button className="flex-1" title={saving ? "Saving…" : editing ? "Save Changes" : "Add Pet"} disabled={saving || !canSave} icon={saving ? undefined : <Ionicons name={editing ? "checkmark-circle-outline" : "add-circle-outline"} size={19} color="#fff" />} onPress={save} />
         </View>
       </KeyboardAvoidingView>
     </View>

@@ -46,6 +46,8 @@ export type Appointment = {
   petId?: string; doctorId?: string; fee?: number; reason?: string; visitType?: string; isoDate?: string; homeAddress?: string; attachments?: string[];
   /** Filled in by the API mapper. */
   appointmentNo?: string; time24?: string; meetingLink?: string; hasPrescription?: boolean; paymentStatus?: string; doctorImage?: string; doctorSpec?: string; clinic?: string; petImage?: string;
+  /** The vet moved this appointment (status stays Pending) and the pet owner still has to accept the new time or pick another. */
+  awaitingYou?: boolean;
   /** Filled in for the doctor role: who owns the pet being seen. */
   owner?: string; ownerId?: string; ownerPhone?: string; ownerImage?: string; breed?: string; petGender?: string; petWeight?: string; aiNote?: string; mapUrl?: string;
 };
@@ -63,7 +65,7 @@ export const appointments: Appointment[] = [
 export type Product = {
   id: string; name: string; category: string; emoji: string; price: number; mrp: number; off: number; rating: number; reviews: number; source: string; stock: number; description: string;
   /** Set by the API mapper. */
-  image?: string; images?: string[]; itemType?: 'pet' | 'product'; categoryId?: string; storeManagerId?: string; breed?: string; badge?: string; brand?: string;
+  image?: string; images?: string[]; itemType?: 'pet' | 'product'; categoryId?: string; storeManagerId?: string; breed?: string; badge?: string; brand?: string; createdAt?: string;
 };
 export const products: Product[] = [
   { id: 'p1', name: 'Golden Retriever Dog Ag…', category: 'Pets', emoji: '🐕', price: 9200, mrp: 10000, off: 8, rating: 5.0, reviews: 1, source: 'Car pets', stock: 1, description: 'Healthy, vaccinated Golden Retriever.' },

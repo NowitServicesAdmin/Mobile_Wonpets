@@ -16,6 +16,7 @@ import { THEME_COLORS } from './SMOffersScreen';
 import { errorMessage } from '../../services/api';
 import { OfferInput, SMCategory, SMOffer, SMProduct, emptyOffer, offerToInput, smService } from '../../services/storeManager.service';
 import { useStoreManager } from '../../context/StoreManagerContext';
+import useFormDirty from '../../hooks/useFormDirty';
 
 const REDIRECTS = [
   { value: 'store', label: 'Store (offer products)' },
@@ -42,6 +43,8 @@ export default function SMOfferFormScreen({ navigation, route }: any) {
   const [pickSearch, setPickSearch] = useState('');
   const [pickCat, setPickCat] = useState('');
   const set = (p: Partial<OfferInput>) => setF((x) => ({ ...x, ...p }));
+  // Edit: Save works only after a change. Add: only when every required field is valid.
+  const dirty = useFormDirty({ f, image }, `${id ?? 'new'}|${loading}`);
 
   useEffect(() => { navigation.setOptions({ title: id ? 'Edit Offer' : 'Create Offer' }); }, [id, navigation]);
   useEffect(() => {
@@ -75,6 +78,8 @@ export default function SMOfferFormScreen({ navigation, route }: any) {
     if (f.redirectType === 'external' && !/^https?:\/\//i.test(f.redirectValue.trim())) return 'Enter a full link starting with https://';
     return null;
   };
+
+  const canSave = !validate() && (!id || dirty);
 
   const save = async () => {
     const err = validate();
@@ -187,7 +192,7 @@ export default function SMOfferFormScreen({ navigation, route }: any) {
       </ScrollView>
 
       <View style={{ paddingBottom: Math.max(insets.bottom, 12) }} className="px-4 pt-3 bg-white border-t border-line">
-        <Button disabled={saving} title={saving ? 'Saving…' : id ? 'Save Changes' : 'Create Offer'} icon={<Ionicons name="checkmark-circle-outline" size={19} color="#fff" />} onPress={save} />
+        <Button disabled={saving || !canSave} title={saving ? 'Saving…' : id ? 'Save Changes' : 'Create Offer'} icon={<Ionicons name="checkmark-circle-outline" size={19} color="#fff" />} onPress={save} />
       </View>
 
       {/* multi product picker */}

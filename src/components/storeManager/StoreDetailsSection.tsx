@@ -14,6 +14,7 @@ import { PlaceDetails } from '../../services/location.service';
 import { errorMessage } from '../../services/api';
 import { settingsService } from '../../services/settings.service';
 import { useSettings } from '../../context/SettingsContext';
+import useFormDirty from '../../hooks/useFormDirty';
 
 const STORE_CATEGORIES = ['Pet Food', 'Pet Accessories', 'Pet Medicines', 'Pet Grooming'].map((v) => ({ value: v, label: v }));
 const GST = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
@@ -25,6 +26,9 @@ export default function StoreDetailsSection({ onSaved }: { onSaved?: () => void 
   const [f, setF] = useState<AdditionalInfo>(info);
   const [lock, setLock] = useState<{ locked: boolean; fields: string[] }>({ locked: false, fields: [] });
   const [saving, setSaving] = useState(false);
+  const [savedCount, setSavedCount] = useState(0);
+  // Save works only when something changed
+  const dirty = useFormDirty(f, `${infoLoaded}|${savedCount}`);
   useEffect(() => setF(info), [info]);
   useEffect(() => { settingsService.getInfoLock().then(setLock).catch(() => {}); }, []);
 
@@ -42,11 +46,16 @@ export default function StoreDetailsSection({ onSaved }: { onSaved?: () => void 
   const save = async () => {
     const gst = (f.gstNumber ?? '').trim().toUpperCase();
     if (gst && !GST.test(gst)) return WonPetsAlert.warning('Check GST number', 'Enter a valid 15-character GSTIN, or leave it empty.');
+    const line = (f.storeAddress ?? f.address ?? '').trim();
+    if (!addressLocked && !line) return WonPetsAlert.warning('Store address needed', 'Please enter your store address.');
     if (f.pincode && !/^\d{6}$/.test(String(f.pincode))) return WonPetsAlert.warning('Check pincode', 'Couriers need a 6-digit pincode. Pick your store location again.');
     setSaving(true);
     try {
-      await saveInfo({ ...f, storeName: (f.storeName ?? '').trim(), gstNumber: gst, storeAddress: f.storeAddress || f.address });
+      // once KYC + pickup lock the address, send it back exactly as stored
+      const addr = addressLocked ? {} : { address: line, storeAddress: line };
+      await saveInfo({ ...f, ...addr, storeName: (f.storeName ?? '').trim(), gstNumber: gst });
       settingsService.getInfoLock().then(setLock).catch(() => {});
+      setSavedCount((n) => n + 1);
       onSaved?.();
       WonPetsAlert.success('Updated', 'Store details updated successfully.');
     } catch (e) {
@@ -74,8 +83,8 @@ export default function StoreDetailsSection({ onSaved }: { onSaved?: () => void 
         <Field label="Door / Flat No" value={f.doorNo} onChangeText={(v) => set({ doorNo: v })} placeholder="Enter Door / Flat No" editable={!locked('doorNo')} />
         {!!f.location && (
           <View className="rounded-2xl bg-cream border border-line p-3.5 gap-2.5">
-            <View className="flex-row items-center gap-1.5"><Ionicons name="lock-closed" size={12} color={colors.muted} /><Text className="text-xs text-muted flex-1">{addressLocked ? 'Locked after KYC activation.' : 'Filled in from your location. Search again to change.'}</Text></View>
-            <Text className="text-[14px] font-semibold text-ink leading-5">{f.storeAddress || f.address}</Text>
+            <View className="flex-row items-center gap-1.5"><Ionicons name="lock-closed" size={12} color={colors.muted} /><Text className="text-xs text-muted flex-1">{addressLocked ? 'Locked after KYC activation.' : 'Filled in from your location. Edit the store address if it is not correct; the rest changes when you search again.'}</Text></View>
+            <Field label="Store address" value={f.storeAddress ?? f.address} onChangeText={(v) => set({ storeAddress: v, address: v })} placeholder="Auto filled - edit if incorrect" editable={!addressLocked} multiline />
             <View className="flex-row flex-wrap gap-2">
               {[f.city, f.district, f.state, f.country, f.pincode].filter(Boolean).map((v, i) => (
                 <View key={`${v}-${i}`} className="bg-white border border-line rounded-full px-3 py-1"><Text className="text-xs font-semibold text-ink">{v}</Text></View>
@@ -86,7 +95,7 @@ export default function StoreDetailsSection({ onSaved }: { onSaved?: () => void 
         <Text className="text-xs text-muted">This address is reused for KYC and courier pickups, so you won't be asked for it again.</Text>
       </FormCard>
 
-      <Button disabled={saving} title={saving ? 'Saving…' : 'Save Changes'} icon={<Ionicons name="checkmark-circle-outline" size={19} color="#fff" />} onPress={save} />
+      <Button disabled={saving || !dirty} title={saving ? 'Saving…' : 'Save Changes'} icon={<Ionicons name="checkmark-circle-outline" size={19} color="#fff" />} onPress={save} />
     </View>
   );
 }

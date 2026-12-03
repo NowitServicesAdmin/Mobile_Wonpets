@@ -148,6 +148,7 @@ export function mapAppointment(a: any): Appointment {
     meetingLink: a.meetingLink || a.meetLink,
     hasPrescription: !!a.prescriptionId,
     paymentStatus: a.paymentStatus,
+    awaitingYou: status === 'Pending' && a.rescheduledBy === 'doctor',
   };
 }
 
@@ -207,6 +208,7 @@ export function mapProduct(p: any): Product {
     breed: p.breed || undefined,
     badge: p.badge || undefined,
     brand: (typeof p.brand === 'string' ? p.brand : p.brand?.name) || undefined,
+    createdAt: p.createdAt || undefined,
   };
 }
 

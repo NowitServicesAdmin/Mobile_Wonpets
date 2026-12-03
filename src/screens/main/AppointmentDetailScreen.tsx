@@ -35,7 +35,7 @@ const InfoRow = ({ icon, k, v }: { icon: React.ComponentProps<typeof Ionicons>['
 );
 
 export default function AppointmentDetailScreen({ route, navigation }: any) {
-  const { appointments, rescheduleAppointment, upsertAppointment } = usePets();
+  const { appointments, rescheduleAppointment, acceptReschedule, upsertAppointment } = usePets();
   const { registerContact } = useChat();
   const insets = useSafeAreaInsets();
   const [resched, setResched] = useState(false);
@@ -151,6 +151,13 @@ export default function AppointmentDetailScreen({ route, navigation }: any) {
           </View>
         </Card>
 
+        {a.awaitingYou && (
+          <View className="flex-row items-start gap-2 bg-orange-100/70 border border-orange-200 rounded-2xl p-3.5">
+            <Ionicons name="swap-horizontal" size={18} color={colors.primary} />
+            <Text className="flex-1 text-[13px] font-semibold text-ink leading-5">Your vet proposed a new time for this visit. Accept it to confirm the appointment, or choose another time.</Text>
+          </View>
+        )}
+
         {open && (
           <View className="flex-row items-center justify-center gap-1.5 py-2">
             <Ionicons name="information-circle-outline" size={16} color={colors.muted} />
@@ -164,12 +171,13 @@ export default function AppointmentDetailScreen({ route, navigation }: any) {
           {canJoin && <Button title="Join video consult" icon={<Ionicons name="videocam" size={18} color="#fff" />} onPress={join} />}
           {a.status === 'Completed' && !!a.hasPrescription && <Button title="View prescription" icon={<Ionicons name="document-text" size={18} color="#fff" />} onPress={() => navigation.navigate('Prescription', { appointmentId: a.id })} />}
           {a.status === 'Completed' && <Button variant={a.hasPrescription ? 'outline' : 'primary'} title="Book a follow-up" onPress={() => navigation.navigate('BookAppointment', { petId: a.petId, doctorId: a.doctorId })} />}
-          {open && <Button variant={canJoin ? 'outline' : 'primary'} title="Reschedule" icon={<Ionicons name="calendar-outline" size={18} color={canJoin ? colors.primary : '#fff'} />} onPress={() => setResched(true)} />}
+          {a.awaitingYou && <Button title="Accept new time" icon={<Ionicons name="checkmark-circle-outline" size={18} color="#fff" />} onPress={async () => { if (await acceptReschedule(a.id)) toast.success('New time accepted — your appointment is confirmed'); }} />}
+          {open && <Button variant={canJoin || a.awaitingYou ? 'outline' : 'primary'} title={a.awaitingYou ? 'Choose another time' : 'Reschedule'} icon={<Ionicons name="calendar-outline" size={18} color={canJoin || a.awaitingYou ? colors.primary : '#fff'} />} onPress={() => setResched(true)} />}
         </View>
       )}
 
       <RescheduleSheet visible={resched} appointment={a} onClose={() => setResched(false)}
-        onConfirm={async (patch) => { const ok = await rescheduleAppointment(a.id, patch); if (ok) toast.success('Reschedule requested — your vet will confirm the new time'); return ok; }} />
+        onConfirm={async (patch) => { const ok = await rescheduleAppointment(a.id, patch); if (ok) toast.success('Appointment rescheduled and confirmed'); return ok; }} />
     </View>
   );
 }

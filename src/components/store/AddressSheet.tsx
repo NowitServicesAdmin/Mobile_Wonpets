@@ -8,6 +8,7 @@ import type { Address, AddressType } from '../../data/mock';
 import { PlaceDetails, Prediction, locationService } from '../../services/location.service';
 import { errorMessage } from '../../services/api';
 import { getCurrentCoords } from '../../utils/location';
+import useFormDirty from '../../hooks/useFormDirty';
 
 type Form = Omit<Address, 'id'>;
 const empty: Form = { fullName: '', phone: '', doorNo: '', area: '', landmark: '', addressType: 'Home', isDefault: false };
@@ -25,6 +26,10 @@ export default function AddressSheet({ visible, address, onClose, onSave }: {
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
+  // Add: every required field + a picked place. Edit: the same AND something changed.
+  const dirty = useFormDirty(form, `${visible}|${address?.id ?? 'new'}`);
+  const filled = !!form.fullName.trim() && !!form.phone.trim() && !!form.doorNo.trim() && !!form.latitude && !!form.longitude && !!form.city && !!form.state && !!form.pincode;
+  const canSave = filled && (!address || dirty);
 
   useEffect(() => {
     if (!visible) return;
@@ -116,7 +121,7 @@ export default function AddressSheet({ visible, address, onClose, onSave }: {
               <Text className="font-semibold text-ink">Make this my default address</Text>
               <Switch value={form.isDefault} onValueChange={(v) => set({ isDefault: v })} trackColor={{ true: colors.primary }} />
             </View>
-            <Button title={saving ? 'Saving…' : address ? 'Save changes' : 'Save address'} disabled={saving} onPress={submit} />
+            <Button title={saving ? 'Saving…' : address ? 'Save changes' : 'Save address'} disabled={saving || !canSave} onPress={submit} />
           </ScrollView>
         </View>
       </KeyboardAvoidingView>

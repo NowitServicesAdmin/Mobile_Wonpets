@@ -22,8 +22,13 @@ import { timeToMinutes } from '../../utils/schedule';
 import { formatIsoDate } from '../../utils/petAge';
 import { inr } from '../../utils/orders';
 import PlanEndedBanner from '../../components/settings/PlanEndedBanner';
+import ProfileCompletionCard from '../../components/ProfileCompletionCard';
+import { useProfileCompletion } from '../../hooks/useProfileCompletion';
 
 type Icon = keyof typeof Ionicons.glyphMap;
+
+/** Backend completion section -> page inside the doctor's Profile tab. */
+const DOCTOR_SECTION: Record<string, string> = { profile: 'profile', additional: 'clinic', documents: 'documents', kyc: 'kyc' };
 
 type QuickAction = { title: string; icon: Icon; tone: DTone; go?: string; params?: object; action?: 'consultation' };
 /** Same six shortcuts, in the same order, as the web dashboard's "Quick Actions" panel. */
@@ -184,11 +189,12 @@ function PatientSheet({ p, onClose, onRecords, onRx, onProfile, onCall, onResche
 export default function DoctorHomeScreen({ navigation }: any) {
   const { tick } = useDoctor();
   const { user } = useAuth();
+  const completion = useProfileCompletion();
   const [resched, setResched] = useState<Appointment | null>(null);
   const [sheet, setSheet] = useState<DoctorPatient | null>(null);
   const dash = useRemote(() => doctorService.dashboard(), [], tick);
   const pending = useRemote(() => doctorService.pending(), [], tick);
-  const reload = () => { dash.reloadQuiet(); pending.reloadQuiet(); };
+  const reload = () => { dash.reloadQuiet(); pending.reloadQuiet(); completion.refresh(); };
   const act = useDoctorActions(reload);
 
   const d = dash.data;
@@ -237,9 +243,13 @@ export default function DoctorHomeScreen({ navigation }: any) {
 
   return (
     <ScrollView className="flex-1 bg-cream" contentContainerClassName="p-3.5 gap-3 pb-8"
-      refreshControl={<RefreshControl refreshing={dash.refreshing} onRefresh={() => { dash.reload(); pending.reloadQuiet(); }} tintColor={colors.primary} />}>
+      refreshControl={<RefreshControl refreshing={dash.refreshing} onRefresh={() => { dash.reload(); pending.reloadQuiet(); completion.refresh(); }} tintColor={colors.primary} />}>
 
       <PlanEndedBanner onRenew={() => navigation.navigate('DoctorProfile', { open: 'subscription', at: Date.now() })} />
+
+      {/* doctor profile pages: profile, clinic (= additional info), KYC & payouts, documents */}
+      <ProfileCompletionCard completion={completion.data}
+        onOpen={(focus) => navigation.navigate('DoctorProfile', { open: DOCTOR_SECTION[focus] ?? 'profile', at: Date.now() })} />
 
       <DoctorHero
         name={(user?.name ?? 'Doctor').replace(/^dr\.?\s+/i, '').trim().split(' ')[0]} image={user?.profileImage}

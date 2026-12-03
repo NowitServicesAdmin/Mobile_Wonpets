@@ -12,6 +12,7 @@ import { PlaceDetails } from '../../services/location.service';
 import { errorMessage } from '../../services/api';
 import { settingsService } from '../../services/settings.service';
 import { useSettings } from '../../context/SettingsContext';
+import useFormDirty from '../../hooks/useFormDirty';
 import { useDoctor } from '../../context/DoctorContext';
 
 /** Web "Additional Information" for doctors: clinic name, specialization, experience and the clinic address.
@@ -22,6 +23,9 @@ export default function ClinicDetailsSection() {
   const [f, setF] = useState<AdditionalInfo>(info);
   const [lock, setLock] = useState<{ locked: boolean; fields: string[] }>({ locked: false, fields: [] });
   const [saving, setSaving] = useState(false);
+  const [savedCount, setSavedCount] = useState(0);
+  // Save works only when something changed
+  const dirty = useFormDirty(f, `${infoLoaded}|${savedCount}`);
   useEffect(() => setF(info), [info]); // refresh once the server copy has loaded
   useEffect(() => { settingsService.getInfoLock().then(setLock).catch(() => {}); }, []);
 
@@ -37,9 +41,14 @@ export default function ClinicDetailsSection() {
     });
 
   const save = async () => {
+    const line = (f.clinicAddress ?? f.address ?? '').trim();
+    if (!addressLocked && !line) return WonPetsAlert.warning('Clinic address needed', 'Please enter your clinic address.');
     setSaving(true);
     try {
-      await saveInfo({ ...f, clinicName: (f.clinicName ?? '').trim(), specialization: (f.specialization ?? '').trim(), clinicAddress: f.clinicAddress || f.address });
+      // once KYC locks the address, send it back exactly as stored
+      const addr = addressLocked ? {} : { address: line, clinicAddress: line };
+      await saveInfo({ ...f, ...addr, clinicName: (f.clinicName ?? '').trim(), specialization: (f.specialization ?? '').trim() });
+      setSavedCount((n) => n + 1);
       refreshProfile(); // hero chips (specialization / clinic / experience) update right away
       settingsService.getInfoLock().then(setLock).catch(() => {});
       WonPetsAlert.success('Updated', 'Clinic details updated successfully.');
@@ -65,8 +74,8 @@ export default function ClinicDetailsSection() {
         <Field label="Door / Flat No" value={f.doorNo} onChangeText={(v) => set({ doorNo: v })} placeholder="Enter Door / Flat No" editable={!locked('doorNo')} />
         {!!f.location && (
           <View className="rounded-2xl bg-cream border border-line p-3.5 gap-2.5">
-            <View className="flex-row items-center gap-1.5"><Ionicons name="lock-closed" size={12} color={colors.muted} /><Text className="text-xs text-muted flex-1">{addressLocked ? 'Locked after KYC activation.' : 'Filled in from your location. Search again to change.'}</Text></View>
-            <Text className="text-[14px] font-semibold text-ink leading-5">{f.clinicAddress || f.address}</Text>
+            <View className="flex-row items-center gap-1.5"><Ionicons name="lock-closed" size={12} color={colors.muted} /><Text className="text-xs text-muted flex-1">{addressLocked ? 'Locked after KYC activation.' : 'Filled in from your location. Edit the clinic address if it is not correct; the rest changes when you search again.'}</Text></View>
+            <Field label="Clinic address" value={f.clinicAddress ?? f.address} onChangeText={(v) => set({ clinicAddress: v, address: v })} placeholder="Auto filled - edit if incorrect" editable={!addressLocked} multiline />
             <View className="flex-row flex-wrap gap-2">
               {[f.city, f.district, f.state, f.country, f.pincode].filter(Boolean).map((v, i) => (
                 <View key={`${v}-${i}`} className="bg-white border border-line rounded-full px-3 py-1"><Text className="text-xs font-semibold text-ink">{v}</Text></View>
@@ -77,7 +86,7 @@ export default function ClinicDetailsSection() {
         <Text className="text-xs text-muted">This address is also used for your KYC, so you won't be asked for it again.</Text>
       </FormCard>
 
-      <Button disabled={saving} title={saving ? 'Saving…' : 'Save Changes'} icon={<Ionicons name="checkmark-circle-outline" size={19} color="#fff" />} onPress={save} />
+      <Button disabled={saving || !dirty} title={saving ? 'Saving…' : 'Save Changes'} icon={<Ionicons name="checkmark-circle-outline" size={19} color="#fff" />} onPress={save} />
     </View>
   );
 }

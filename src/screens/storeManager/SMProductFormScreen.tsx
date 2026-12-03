@@ -11,6 +11,7 @@ import { ChoiceRow, FieldLabel, ImagePickerGrid, inr0 } from '../../components/s
 import { errorMessage } from '../../services/api';
 import { ProductInput, SMCategory, emptyProduct, smService } from '../../services/storeManager.service';
 import { useStoreManager } from '../../context/StoreManagerContext';
+import useFormDirty from '../../hooks/useFormDirty';
 
 const numOnly = (v: string, decimals = true) => (decimals ? v.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1') : v.replace(/[^\d]/g, ''));
 
@@ -26,6 +27,8 @@ export default function SMProductFormScreen({ navigation, route }: any) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const set = (p: Partial<ProductInput>) => setF((x) => ({ ...x, ...p }));
+  // Edit: Save works only after a change (incl. photos). Add: only when every required field is valid.
+  const dirty = useFormDirty({ f, picked, existing }, `${id ?? 'new'}|${loading}`);
 
   useEffect(() => { navigation.setOptions({ title: id ? 'Edit Product' : 'Add Product' }); }, [id, navigation]);
   useEffect(() => {
@@ -83,6 +86,8 @@ export default function SMProductFormScreen({ navigation, route }: any) {
     }
     return null;
   };
+
+  const canSave = !validate() && (!id || dirty);
 
   const save = async () => {
     const err = validate();
@@ -156,7 +161,7 @@ export default function SMProductFormScreen({ navigation, route }: any) {
       </ScrollView>
 
       <View style={{ paddingBottom: Math.max(insets.bottom, 12) }} className="px-4 pt-3 bg-white border-t border-line">
-        <Button disabled={saving} title={saving ? 'Saving…' : id ? 'Save Changes' : f.itemType === 'pet' ? 'Add Pet' : 'Add Product'}
+        <Button disabled={saving || !canSave} title={saving ? 'Saving…' : id ? 'Save Changes' : f.itemType === 'pet' ? 'Add Pet' : 'Add Product'}
           icon={<Ionicons name={id ? 'checkmark-circle-outline' : 'add-circle-outline'} size={19} color="#fff" />} onPress={save} />
       </View>
     </KeyboardAvoidingView>
