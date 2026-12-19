@@ -1,4 +1,7 @@
-import { api } from './api';
+import { File, Paths } from 'expo-file-system';
+import { api, tokenStore } from './api';
+import { API_URL } from '../config/env';
+import { invoiceFileName } from '../utils/orders';
 import { absUrl, mapAddress, mapOffer, mapOrder, mapProduct } from './mappers';
 import type { Address, Offer, Order, Product } from '../data/mock';
 
@@ -19,7 +22,7 @@ export type CartLine = { product: Product; qty: number };
 export type CartPayload = { lines: CartLine[]; total: number };
 
 export type CouponState = { appliedCode: string; couponDiscount: number; offers: Offer[]; removedReason: string };
-export type Quote = { shippingCharge: number; discount: number; totalAmount: number; subtotal: number; etaDays: number | null; courierName: string | null; mode: string };
+export type Quote = { shippingCharge: number; discount: number; totalAmount: number; subtotal: number; couponCode: string; etaDays: number | null; courierName: string | null; mode: string; distanceKm: number | null };
 
 const couponState = (d: any): CouponState => ({
   appliedCode: d.appliedCode || '',
@@ -153,6 +156,24 @@ export const addressService = {
 };
 
 export const ordersService = {
+  /** Downloads the invoice PDF (GET /orders/:id/invoice) into the app cache and returns its file uri, ready for the share sheet. */
+  async downloadInvoice(orderId: string, orderNo?: string): Promise<string> {
+    const dest = new File(Paths.cache, invoiceFileName(orderNo || orderId));
+    if (dest.exists) dest.delete(); // a fresh copy every time (the order may have changed)
+    const token = tokenStore.get();
+    const file = await File.downloadFileAsync(`${API_URL}/orders/${orderId}/invoice`, dest, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    return file.uri;
+  },
+  /** "Buy again": puts the order's items back in the cart (POST /orders/:id/reorder). */
+  async reorder(orderId: string): Promise<string> {
+    const { data } = await api.post(`/orders/${orderId}/reorder`);
+    return data?.message || 'Items added to cart.';
+  },
+  /** Emails the invoice PDF to the signed-in customer. */
+  async emailInvoice(orderId: string): Promise<string> {
+    const { data } = await api.post(`/orders/${orderId}/invoice/email`);
+    return data?.message || 'Invoice sent to your email';
+  },
   async list(): Promise<Order[]> {
     const { data } = await api.get('/orders/my-orders');
     return (data.orders || []).map(mapOrder);
@@ -170,7 +191,7 @@ export const ordersService = {
   async quote(addressId: string, paymentMethod: 'Cash on Delivery' | 'Razorpay'): Promise<Quote> {
     const { data } = await api.get('/orders/delivery-quote', { params: { addressId, paymentMethod } });
     const q = data.quote;
-    return { shippingCharge: q.shippingCharge, discount: q.discount, totalAmount: q.totalAmount, subtotal: q.subtotal, etaDays: q.estimatedDeliveryDays, courierName: q.courierName, mode: q.mode };
+    return { shippingCharge: q.shippingCharge, discount: q.discount, totalAmount: q.totalAmount, subtotal: q.subtotal, couponCode: q.couponCode || '', etaDays: q.estimatedDeliveryDays ?? null, courierName: q.courierName ?? null, mode: q.mode, distanceKm: q.distanceKm ?? null };
   },
   async placeCod(addressId: string, expectedTotal: number): Promise<Order> {
     const { data } = await api.post('/orders/place-order', { addressId, paymentMethod: 'Cash on Delivery', expectedTotal });

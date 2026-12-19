@@ -166,13 +166,13 @@ export default function SMCategoriesScreen({ navigation }: any) {
         subtitle={editing ? editing.name : 'Organise products and pets'}
         footer={<Button disabled={saving || !canSave} title={saving ? 'Saving…' : editing ? 'Save Changes' : 'Create Category'} onPress={save} />}>
         <Field label="Category name" value={form.name} onChangeText={(name) => setForm((x) => ({ ...x, name }))} placeholder="e.g. Dog Food" />
-        <ChoiceRow label="Type" value={form.type} disabled={lockType}
+        <ChoiceRow label="Category For" value={form.type} disabled={lockType}
           onChange={(type) => setForm((x) => ({ ...x, type, parent: type === 'pet' ? x.parent : '' }))}
           options={[{ key: 'product', label: 'Product', icon: 'cube-outline' }, { key: 'pet', label: 'Pet', icon: 'paw-outline' }]} />
         {lockType && <Text className="text-[11.5px] text-muted -mt-2">The type can't change while this category has subcategories or belongs to one.</Text>}
         {form.type === 'pet' && (
           <View>
-            <FieldLabel>Parent category</FieldLabel>
+            <FieldLabel>Add under</FieldLabel>
             <CustomDropdown value={form.parent} onChange={(parent) => setForm((x) => ({ ...x, parent }))} options={parentOptions} searchable={false}
               disabled={!!editing && subsOf(editing.id).length > 0} placeholder="None (main pet category)" title="Parent category" />
             <Text className="text-[11.5px] text-muted mt-1">Only pet categories can have subcategories (e.g. Pets › Dogs).</Text>

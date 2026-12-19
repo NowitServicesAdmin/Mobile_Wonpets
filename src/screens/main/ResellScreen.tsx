@@ -144,7 +144,7 @@ function Rail({
   );
 }
 
-/** Quick-filter pill (Nearby / Under ₹1,000 / Like New / Recently Added) - same four as the web. */
+/** Quick-filter pill (Nearby / Under 1,000 / Like New / Recently Added) - same four as the web. */
 function QuickChip({ icon, label, on, onPress }: { icon: IconName; label: string; on: boolean; onPress: () => void }) {
   return (
     <Pressable
@@ -184,13 +184,15 @@ function SafetyCard() {
 }
 
 /** Marketplace home - mirrors the web Resell page: hero, quick filters, "Popular near you" grid (nearest first), safety tips, recently viewed. */
-export default function ResellScreen({ navigation }: any) {
+export default function ResellScreen({ navigation, route }: any) {
   const { listings, favourites, recent, loading, refresh } = useResell();
   const { unreadByKind } = useChat();
   const { place: live } = useLiveLocation();
   // Search, tabs, filters and sort are remembered: opening a listing and coming back (or leaving this
   // screen and returning) keeps them. They only clear when the user taps Reset / the clear buttons.
   const [q, setQ] = useRememberedState("resell:q", "");
+  // another screen (photo search "Find in Resell") can hand over a search
+  useEffect(() => { const t: string | undefined = route?.params?.q; if (t != null) setQ(t); }, [route?.params?.q]);
   const [tab, setTab] = useRememberedState<string>("resell:tab", "All");
   const [subTab, setSubTab] = useRememberedState<string>("resell:subTab", "All"); // Dogs / Cats / ... under the Pets tab
   const [filters, setFilters] = useRememberedState<Filters>("resell:filters", noFilters);
@@ -537,7 +539,7 @@ export default function ResellScreen({ navigation }: any) {
             >
               <Text className="text-[13px] font-extrabold text-ink mr-1">Quick Filters</Text>
               <QuickChip icon="location" label="Nearby" on={filters.distance === "10"} onPress={toggleNearby} />
-              <QuickChip icon="pricetag" label="Under ₹1,000" on={filters.max === "1000"} onPress={toggleUnder} />
+              <QuickChip icon="pricetag" label={`Under ${inr(1000)}`} on={filters.max === "1000"} onPress={toggleUnder} />
               <QuickChip icon="sparkles" label="Like New" on={filters.condition === "Like New"} onPress={toggleLikeNew} />
               <QuickChip icon="calendar" label="Recently Added" on={recentOnly} onPress={() => setRecentOnly((v) => !v)} />
             </ScrollView> */}

@@ -4,6 +4,8 @@ import { ApiUser, Session, authService } from '../services/auth.service';
 import { setUnauthorizedHandler, tokenStore } from '../services/api';
 import { AppRole, fromApiRole, mapUser, toApiGender } from '../services/mappers';
 import { forgetRemembered } from '../hooks/useRememberedState';
+import { settingsService } from '../services/settings.service';
+import { detectRegion, resetRegion, setRates, setRegion } from '../utils/region';
 
 export type User = {
   id: string;
@@ -18,6 +20,11 @@ export type User = {
   createdAt?: string;
   isSubscribed?: boolean;
   subscriptionPlan?: string;
+  /** region settings - prices are shown in `currency` (stored in INR) */
+  country?: string;
+  timeZone?: string;
+  currency?: string;
+  regionSource?: 'auto' | 'manual';
 };
 type SessionResult = { ok: true } | { ok: false; message: string };
 type Ctx = {
@@ -29,6 +36,8 @@ type Ctx = {
   startSession: (s: Session) => Promise<SessionResult>;
   updateProfile: (patch: { name: string; gender?: User['gender']; location?: string; imageUri?: string; /** added once, only while the account has none (same rule as the web) */ email?: string; phone?: string }) => Promise<void>;
   refreshUser: () => Promise<void>;
+  /** Save country / time zone / currency (Settings > Profile). `manual: false` switches back to automatic detection. */
+  saveRegion: (r: { country: string; timeZone: string; currency: string } | null, manual: boolean) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -43,14 +52,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const userRef = useRef<User | null>(null);
   userRef.current = user;
+  const autoRegionSent = useRef(false); // one automatic region update per session
 
   const persist = async (u: User | null) => {
+    // prices and money everywhere follow the signed-in user's region
+    if (u) setRegion({ country: u.country, timeZone: u.timeZone, currency: u.currency });
+    else resetRegion();
     setUser(u);
     if (u) await AsyncStorage.setItem(KEY_USER, JSON.stringify(u));
     else await AsyncStorage.removeItem(KEY_USER);
   };
 
   const signOut = useCallback(async () => {
+    autoRegionSent.current = false;
     await tokenStore.clear();
     forgetRemembered(); // remembered Store / Resell filters belong to the signed-out user
     // Logging out returns to the landing (onboarding) screens, not straight to Sign in / Sign up.
@@ -86,6 +100,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     })();
   }, []);
+
+  // exchange rates for showing INR prices in the user's currency (public route; the server caches them for 12 hours)
+  useEffect(() => {
+    settingsService.currencyRates().then(setRates).catch(() => { /* keep INR */ });
+  }, []);
+
+  // like the web, keep the region in step with where the user is (from the phone's time zone);
+  // the server ignores this once the user picked their own values in Settings
+  useEffect(() => {
+    if (!user || autoRegionSent.current || user.regionSource === 'manual') return;
+    autoRegionSent.current = true;
+    const detected = detectRegion();
+    if (!detected || (detected.country === user.country && detected.timeZone === user.timeZone && detected.currency === user.currency)) return;
+    settingsService.saveRegion({ ...detected, source: 'auto' })
+      .then(({ applied, region }) => { if (applied && region && userRef.current) persist({ ...userRef.current, ...region }); })
+      .catch(() => { /* try again next start */ });
+  }, [user]);
+
+  const saveRegion: Ctx['saveRegion'] = async (r, manual) => {
+    const payload = manual && r ? { ...r, source: 'manual' as const } : { ...(detectRegion() || {}), source: 'auto' as const, reset: true };
+    const { region } = await settingsService.saveRegion(payload);
+    if (region && userRef.current) await persist({ ...userRef.current, ...region });
+  };
 
   const finishOnboarding = async () => {
     await AsyncStorage.setItem(KEY_ONB, '1');
@@ -125,7 +162,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ loading, onboarded, user, finishOnboarding, startSession, updateProfile, refreshUser, signOut }}>
+    <AuthContext.Provider value={{ loading, onboarded, user, finishOnboarding, startSession, updateProfile, refreshUser, saveRegion, signOut }}>
       {children}
     </AuthContext.Provider>
   );

@@ -2,20 +2,22 @@ import React, { useMemo, useState } from "react";
 import { RefreshControl, ScrollView } from "react-native";
 import { colors } from "../../theme";
 import PetHeroBanner, { ApptStats } from "../../components/dashboard/PetHeroBanner";
-// import NextAppointmentCard from "../../components/dashboard/NextAppointmentCard";
+import NextAppointmentCard from "../../components/dashboard/NextAppointmentCard";
 import PlanEndedBanner from "../../components/settings/PlanEndedBanner";
 import { useProfileCompletion } from "../../hooks/useProfileCompletion";
 import QuickActions from "../../components/dashboard/QuickActions";
-import MyPetsSection from "../../components/dashboard/MyPetsSection";
+import MyPetsSection, { SharedWithMeSection } from "../../components/dashboard/MyPetsSection";
 import TodaysSchedule from "../../components/dashboard/TodaysSchedule";
 import PetHealthOverview from "../../components/dashboard/PetHealthOverview";
 import OrdersOverview from "../../components/dashboard/OrdersOverview";
-import AnimalFactCard from "../../components/dashboard/AnimalFactCard";
 import { WonPetsAlert, toast } from "../../components/WonPetsAlert";
-import { facts } from "../../data/mock";
 import { useCart } from "../../context/CartContext";
 import { useAuth } from "../../context/AuthContext";
 import { ScheduleItem, usePets } from "../../context/PetsContext";
+import { useManaged } from "../../context/ManagedContext";
+import { useSharedToday } from "../../hooks/useSharedToday";
+import { useChat } from "../../context/ChatContext";
+import { errorMessage } from "../../services/api";
 import type { Appointment } from "../../data/mock";
 
 import { DashboardSkeleton } from "../../components/Skeletons";
@@ -75,9 +77,20 @@ export default function DashboardScreen({ navigation, route }: any) {
     updateOwnerTask,
     deleteOwnerTask,
   } = usePets();
-  const [fact, setFact] = useState(0);
+  const shared = useSharedToday();
+  const { hasShared } = useManaged();
+  const { startConversation } = useChat();
+  // Today's Schedule covers my pets AND the pets shared with me (web does the same)
+  const schedulePets = useMemo(() => [...pets, ...shared.pets], [pets, shared.pets]);
+  const scheduleForAny = (id: string) => (shared.petIds.has(id) ? shared.scheduleFor(id) : scheduleFor(id));
   const stats = useMemo(() => apptStats(appointments), [appointments]);
   const nextAppointment = useMemo(() => pickNext(appointments), [appointments]);
+
+  // chat with the owner who shared a pet (the 'collab' conversation)
+  const chatWithOwner = async (ownerId: string) => {
+    const cid = await startConversation("collab", ownerId);
+    if (cid) navigation.navigate("ChatThread", { conversationId: cid });
+  };
 
   const openPet = (id: string) => navigation.navigate("PetProfile", { id });
 
@@ -107,6 +120,11 @@ export default function DashboardScreen({ navigation, route }: any) {
   };
 
   const handleComplete = (task: ScheduleItem) => {
+    if (task.ownerId) {
+      // a task of a pet shared with me: completed on the owner's account
+      shared.complete(task).then(() => toast.success("Task marked as completed!")).catch((e) => toast.error(errorMessage(e, "Could not mark the task as completed.")));
+      return;
+    }
     completeTask(task);
     toast.success("Task marked as completed!");
   };
@@ -117,7 +135,7 @@ export default function DashboardScreen({ navigation, route }: any) {
     <ScrollView
       className="flex-1 bg-cream"
       contentContainerClassName="p-3.5 gap-3 pb-8"
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={async () => { await Promise.all([refreshAll(), refreshOrders(), completion.refresh()]); }} tintColor={colors.primary} />}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={async () => { await Promise.all([refreshAll(), refreshOrders(), completion.refresh(), shared.refresh()]); }} tintColor={colors.primary} />}
     >
       <PlanEndedBanner onRenew={() => navigation.navigate('Settings', { open: 'subscription', at: Date.now() })} />
 
@@ -132,6 +150,13 @@ export default function DashboardScreen({ navigation, route }: any) {
           const next = completion.data?.sections.find((s) => !s.completed)?.focus;
           navigation.navigate("Settings", { open: next === "documents" ? "documents" : "profile", at: Date.now() });
         }}
+      />
+
+      {/* web puts "Next Appointment" beside the hero; on mobile it sits right under it */}
+      <NextAppointmentCard
+        appointment={nextAppointment}
+        onOpen={() => navigation.navigate("Appointments")}
+        onBook={() => navigation.navigate("BookAppointment")}
       />
 
       {/* main shortcuts sit right under the hero so they are visible without scrolling */}
@@ -152,22 +177,29 @@ export default function DashboardScreen({ navigation, route }: any) {
         onAdd={() => navigation.navigate("AddPet")}
       />
 
+      {/* pets other owners shared with me, listed under my own (web Pets page lists them together) */}
+      {hasShared && (
+        <SharedWithMeSection
+          pets={shared.pets}
+          onOpen={(p) => navigation.navigate("SharedPets", { petId: p.id })}
+          onChat={(p) => chatWithOwner(p.ownerId)}
+          onViewAll={() => navigation.navigate("SharedPets")}
+          onChatOwners={() => navigation.navigate("Chat", { tab: "collab" })}
+        />
+      )}
+
       <TodaysSchedule
-        pets={pets}
-        scheduleFor={scheduleFor}
+        pets={schedulePets}
+        scheduleFor={scheduleForAny}
         completeTask={handleComplete}
         onDeleteTask={handleDeleteTask}
         onPauseTask={handlePauseTask}
         onAddSchedule={() => navigation.navigate("ManageTasks")}
-        onOpenPet={(p) => openPet(p.id)}
+        onOpenCalendar={() => navigation.navigate("Calendar")}
+        // a shared pet opens its shared page (Today / Health / Notes / Owner), my own pets open their profile
+        onOpenPet={(p) => (shared.petIds.has(p.id) ? navigation.navigate("SharedPets", { petId: p.id }) : openPet(p.id))}
         initialPetId={route?.params?.petId}
       />
-
-      {/* <NextAppointmentCard
-        appointment={nextAppointment}
-        onOpen={() => navigation.navigate("Appointments")}
-        onBook={() => navigation.navigate("BookAppointment")}
-      /> */}
 
       <PetHealthOverview
         pets={pets}
@@ -181,12 +213,7 @@ export default function DashboardScreen({ navigation, route }: any) {
           navigation.navigate("Orders", filter ? { filter } : undefined)
         }
       />
-
-      <AnimalFactCard
-        facts={facts}
-        index={fact}
-        onNext={() => setFact((fact + 1) % facts.length)}
-      />
+      {/* mobile-only trim: the web "pet fact" card is left out of the dashboard */}
     </ScrollView>
   );
 }

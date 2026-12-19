@@ -13,6 +13,7 @@ export function openAssistantPath(navigation: any, role: AppRole, rawPath: strin
   if (role === 'doctor') {
     const pet = seg(/\/patients\/([^/]+)$/);
     if (pet) return go('PatientDetail', { petId: pet });
+    if (path.includes('/patients')) return tab('DoctorMain', 'DoctorHome'); // the Patients tab is gone
     if (path.includes('/patients')) return tab('DoctorMain', 'DoctorPatients');
     if (path.includes('/prescriptions')) return go('Prescriptions');
     if (path.includes('/followups')) return go('FollowUps');

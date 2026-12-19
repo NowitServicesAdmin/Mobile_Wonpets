@@ -3,6 +3,7 @@ import type { Appointment } from '../data/mock';
 import { speciesEmoji } from '../data/mock';
 import { absUrl, isoToDDMM, to12h, to24h } from './mappers';
 import { formatAgeFromDob } from '../utils/petAge';
+import { nameOf } from '../utils/sharedAccess';
 
 const idOf = (v: any): string => (v && typeof v === 'object' ? String(v._id ?? v.id ?? '') : String(v ?? ''));
 const iso = (d?: string | null) => (d ? String(d).slice(0, 10) : '');
@@ -74,7 +75,7 @@ export function mapPatient(p: any): DoctorPatient {
     gender: cap(p.gender),
     image: absUrl(p.image),
     emoji: speciesEmoji[p.animalType] ?? '🐾',
-    owner: p.owner || p.ownerId?.name || '',
+    owner: nameOf(p.owner) || nameOf(p.ownerId) || '',
     phone: p.phone || p.ownerId?.phone,
     lastVisit: iso(p.lastVisit) || undefined,
     nextVisit: iso(p.nextVisit) || undefined,
@@ -130,24 +131,39 @@ export function mapRx(p: any): DoctorRx {
   };
 }
 
+/** The shape the prescription card / sheets use (web field names). */
+export const rxToCard = (r: DoctorRx) => ({
+  _id: r.id, prescriptionId: r.prescriptionNo, appointmentId: r.appointmentId,
+  pet: r.pet, breed: r.breed, owner: r.owner, phone: r.ownerPhone,
+  diagnosis: r.diagnosis, symptoms: r.symptoms, instructions: r.instructions,
+  medicines: r.medicines, followUpDate: r.followUpDate || undefined, status: r.status, createdAt: r.date || undefined,
+});
+
+export type RecordAttachment = { id: string; kind: 'image' | 'file'; fileName: string; fileUrl: string; size: number };
 export type MedicalRecordView = {
   id: string; diagnosis: string; symptoms: string; treatment: string; visitType: string; notes: string; aiNote: string; visitDate?: string;
+  /** files the doctor added to the examination */
+  attachments: RecordAttachment[];
 };
+export const mapAttachment = (f: any): RecordAttachment => ({
+  id: idOf(f._id ?? f.id), kind: f.kind === 'image' ? 'image' : 'file', fileName: f.fileName || 'File', fileUrl: absUrl(f.fileUrl) || f.fileUrl || '', size: Number(f.size) || 0,
+});
 export const mapRecord = (r: any): MedicalRecordView => ({
   id: idOf(r._id ?? r.id), diagnosis: r.diagnosis || '', symptoms: r.symptoms || '', treatment: r.treatment || '',
   visitType: r.visitType || 'General', notes: r.notes || '', aiNote: r.aiNote || '', visitDate: iso(r.visitDate) || undefined,
+  attachments: (r.attachments || []).map(mapAttachment),
 });
 
 export type HistoryEntry = {
   id: string; date: string; doctor?: string; diagnosis: string; symptoms: string; treatment: string; notes: string; prescription: string; followUpDate?: string;
 };
 export const mapHistory = (h: any): HistoryEntry => ({
-  id: idOf(h._id), date: iso(h.visitDate), doctor: h.doctorId?.name, diagnosis: h.diagnosis || '', symptoms: h.symptoms || '',
+  id: idOf(h._id), date: iso(h.visitDate), doctor: nameOf(h.doctorId), diagnosis: h.diagnosis || '', symptoms: h.symptoms || '',
   treatment: h.treatment || '', notes: h.notes || '', prescription: h.prescription && h.prescription !== '-' ? h.prescription : '', followUpDate: iso(h.followUpDate) || undefined,
 });
 
-export type VaccinationView = { id: string; name: string; date: string; nextDue?: string; vet?: string; notes?: string; status?: string };
+export type VaccinationView = { id: string; name: string; date: string; nextDue?: string; vet?: string; notes?: string; status?: string; doseNumber?: number };
 export const mapVaccination = (v: any): VaccinationView => ({
   id: idOf(v._id), name: v.vaccineName || v.name || v.vaccine || 'Vaccination', date: iso(v.vaccinationDate ?? v.date),
-  nextDue: iso(v.nextDueDate ?? v.nextDue) || undefined, vet: v.veterinarian?.name, notes: v.notes, status: v.status,
+  nextDue: iso(v.nextDueDate ?? v.nextDue) || undefined, vet: nameOf(v.veterinarian), notes: v.notes, status: v.status, doseNumber: Number(v.doseNumber) || undefined,
 });

@@ -8,7 +8,7 @@ export const daysFromNow = (days: number) => {
 };
 
 export type RecordFile = { id: string; name: string; kind: 'image' | 'pdf' | 'file'; url?: string };
-export type MedicalRecord = { id: string; petId: string; visitDate: string; diagnosis: string; treatment?: string; notes?: string; files?: RecordFile[] };
+export type MedicalRecord = { id: string; petId: string; appointmentId?: string; visitDate: string; diagnosis: string; treatment?: string; notes?: string; files?: RecordFile[] };
 
 export type Vaccination = { id: string; petId: string; name: string; givenOn: string; nextDue?: string; vet?: string; doseNumber?: number | string; notes?: string };
 

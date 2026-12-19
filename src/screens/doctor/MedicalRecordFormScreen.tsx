@@ -6,8 +6,8 @@ import { toast } from '../../components/WonPetsAlert';
 import { doctorService } from '../../services/doctor.service';
 import { errorMessage } from '../../services/api';
 import useFormDirty from '../../hooks/useFormDirty';
+import { useVisitTypes } from '../../hooks/useVisitTypes';
 
-const VISIT_TYPES = ['General', 'Vaccination', 'Surgery', 'Emergency', 'Follow Up']; // the backend's visit type list
 
 /** Diagnosis / symptoms / treatment for a visit. Saving here is what feeds the pet's medical history. */
 export default function MedicalRecordFormScreen({ route, navigation }: any) {
@@ -15,6 +15,7 @@ export default function MedicalRecordFormScreen({ route, navigation }: any) {
   const [loading, setLoading] = useState(true);
   const [recId, setRecId] = useState<string | undefined>();
   const [f, setF] = useState({ diagnosis: '', symptoms: '', treatment: '', visitType: 'General', notes: '' });
+  const visitTypes = useVisitTypes(f.visitType);
   const [saving, setSaving] = useState(false);
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
   // New: a diagnosis or treatment. Edit: the same AND something changed.
@@ -40,7 +41,7 @@ export default function MedicalRecordFormScreen({ route, navigation }: any) {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="p-4 gap-3.5 pb-10">
         <Card className="gap-3.5">
           <Text className={T.h2}>Visit type</Text>
-          <View className="flex-row flex-wrap gap-2">{VISIT_TYPES.map((v) => <Chip key={v} label={v} active={f.visitType === v} onPress={() => set({ visitType: v })} className="px-3.5 py-2" />)}</View>
+          <View className="flex-row flex-wrap gap-2">{visitTypes.map((v) => <Chip key={v} label={v} active={f.visitType === v} onPress={() => set({ visitType: v })} className="px-3.5 py-2" />)}</View>
         </Card>
         <Card className="gap-3.5">
           <Field label="Diagnosis" value={f.diagnosis} onChangeText={(t) => set({ diagnosis: t })} placeholder="What you found" {...multi} />

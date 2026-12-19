@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Linking, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
 import { Button, Empty, Gradient, T } from '../../components/ui';
@@ -10,6 +10,10 @@ import AppointmentCard from '../../components/appointments/AppointmentCard';
 import { PetProfileSkeleton, AppointmentListSkeleton } from '../../components/Skeletons';
 import { useRemote } from '../../hooks/useRemote';
 import { doctorService } from '../../services/doctor.service';
+import type { VaccinationView } from '../../services/doctor.mappers';
+import { errorMessage } from '../../services/api';
+import { WonPetsAlert, toast } from '../../components/WonPetsAlert';
+import VaccinationSheet from '../../components/doctor/VaccinationSheet';
 import { useDoctor } from '../../context/DoctorContext';
 import { useChat } from '../../context/ChatContext';
 import { formatIsoDate } from '../../utils/petAge';
@@ -26,12 +30,20 @@ export default function PatientDetailScreen({ route, navigation }: any) {
   const visits = useRemote(() => doctorService.patientVisits(petId), [petId], tick);
   const history = useRemote(() => doctorService.patientHistory(petId), [petId], tick);
   const vaccines = useRemote(() => doctorService.patientVaccinations(petId), [petId], tick);
+  const [vacOpen, setVacOpen] = useState(false);
+  const [vacEditing, setVacEditing] = useState<VaccinationView | null>(null);
   const p = info.data?.patient;
   useEffect(() => { navigation.setOptions({ title: p?.name ?? 'Patient' }); }, [p?.name]);
   if (info.loading && !p) return <PetProfileSkeleton />;
   if (!p) return <View className="flex-1 bg-cream justify-center"><Empty emoji="🐾" title="Patient not found" body={info.error ?? undefined} /></View>;
   const s = info.data!.summary;
   const message = async () => { if (!p.ownerId) return; const cid = await startConversation('vet', p.ownerId); if (cid) navigation.navigate('ChatThread', { conversationId: cid }); };
+  const removeVaccination = async (v: VaccinationView) => {
+    const r = await WonPetsAlert.delete('Delete vaccination?', `${v.name} will be removed from ${p.name}'s record.`, { confirmText: 'Yes, delete' });
+    if (!r.isConfirmed) return;
+    try { await doctorService.deleteVaccination(v.id); toast.success('Vaccination deleted'); vaccines.reloadQuiet(); info.reloadQuiet(); }
+    catch (e) { toast.error(errorMessage(e, 'Delete failed')); }
+  };
   const refresh = () => { info.reload(); visits.reloadQuiet(); history.reloadQuiet(); vaccines.reloadQuiet(); };
 
   return (
@@ -83,13 +95,31 @@ export default function PatientDetailScreen({ route, navigation }: any) {
           </Card>
         )) : <Empty emoji="📋" title="No medical history" body="Records appear after consultations." />)}
 
-      {tab === 'vaccines' && (vaccines.loading ? <AppointmentListSkeleton count={2} /> : vaccines.data?.length
-        ? vaccines.data.map((v) => (
-          <Card key={v.id} className="flex-row items-center gap-3">
-            <View className="w-11 h-11 rounded-xl bg-blue-soft items-center justify-center"><Ionicons name="shield-checkmark" size={20} color={colors.blue} /></View>
-            <View className="flex-1"><Text className={T.h3} numberOfLines={1}>{v.name}</Text><Text className={T.small}>Given {formatIsoDate(v.date)}{v.vet ? ` · Dr. ${v.vet.replace(/^dr\.?\s+/i, '')}` : ''}</Text>{!!v.nextDue && <Text className="text-xs font-bold text-primary mt-0.5">Next due {formatIsoDate(v.nextDue)}</Text>}</View>
-          </Card>
-        )) : <Empty emoji="💉" title="No vaccinations" body="Nothing has been recorded for this pet." />)}
+      {tab === 'vaccines' && (
+        <View className="gap-3">
+          <Button title="Add vaccination" variant="outline" className="py-2.5" icon={<Ionicons name="add" size={18} color={colors.primary} />} onPress={() => { setVacEditing(null); setVacOpen(true); }} />
+          {vaccines.loading ? <AppointmentListSkeleton count={2} /> : vaccines.data?.length
+            ? vaccines.data.map((v) => (
+              <Card key={v.id} className="flex-row items-center gap-3">
+                <View className="w-11 h-11 rounded-xl bg-blue-soft items-center justify-center"><Ionicons name="shield-checkmark" size={20} color={colors.blue} /></View>
+                <View className="flex-1">
+                  <View className="flex-row items-center gap-1.5 flex-wrap">
+                    <Text className={T.h3} numberOfLines={1}>{v.name}</Text>
+                    {!!v.doseNumber && <Text className="text-[10px] font-bold text-blue-700 bg-blue-100 rounded-full px-2 py-0.5 overflow-hidden">Dose {v.doseNumber}</Text>}
+                    {v.status === 'Pending' && <Text className="text-[10px] font-bold text-amber-700 bg-amber-100 rounded-full px-2 py-0.5 overflow-hidden">Pending</Text>}
+                  </View>
+                  <Text className={T.small}>Given {formatIsoDate(v.date)}{v.vet ? ` · Dr. ${v.vet.replace(/^dr\.?\s+/i, '')}` : ''}</Text>
+                  {!!v.nextDue && <Text className="text-xs font-bold text-primary mt-0.5">Next due {formatIsoDate(v.nextDue)}</Text>}
+                </View>
+                <View className="gap-1.5">
+                  <Pressable onPress={() => { setVacEditing(v); setVacOpen(true); }} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Edit ${v.name}`} className="w-8 h-8 rounded-lg bg-orange-50 items-center justify-center active:opacity-70"><Ionicons name="create-outline" size={16} color={colors.primary} /></Pressable>
+                  <Pressable onPress={() => removeVaccination(v)} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Delete ${v.name}`} className="w-8 h-8 rounded-lg bg-red-50 items-center justify-center active:opacity-70"><Ionicons name="trash-outline" size={16} color={colors.red} /></Pressable>
+                </View>
+              </Card>
+            )) : <Empty emoji="💉" title="No vaccinations" body="Tap Add vaccination to record one." />}
+        </View>
+      )}
+      <VaccinationSheet visible={vacOpen} onClose={() => setVacOpen(false)} onSaved={() => { vaccines.reloadQuiet(); info.reloadQuiet(); }} petId={petId} vaccination={vacEditing} />
     </ScrollView>
   );
 }

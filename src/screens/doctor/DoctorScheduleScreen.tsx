@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, Text, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Empty, T, cn } from '../../components/ui';
 import AppointmentCard, { STATUS_META } from '../../components/appointments/AppointmentCard';
@@ -33,92 +33,99 @@ const dayDiff = (iso: string) => Math.round((new Date(`${iso}T00:00:00`).getTime
 const shiftDay = (iso: string, by: number) => { const d = new Date(`${iso}T00:00:00`); d.setDate(d.getDate() + by); return isoLocal(d); };
 
 /** The web's "Appointment Summary" panel: one tinted row per status for the picked day. */
-function Summary({ all }: { all: Appointment[] }) {
-  const [expanded, setExpanded] = useState(true);
+// function Summary({ all }: { all: Appointment[] }) {
+//   const [expanded, setExpanded] = useState(true);
 
-  const n = (s: string) => all.filter((a) => a.status === s).length;
+//   const n = (s: string) => all.filter((a) => a.status === s).length;
 
-  const rows: { label: string; value: number; icon: keyof typeof Ionicons.glyphMap; tone: DTone }[] = [
-    { label: 'Total Appointments', value: all.length, icon: 'calendar', tone: 'blue' },
-    { label: 'Completed', value: n('Completed'), icon: 'checkmark-circle', tone: 'green' },
-    { label: 'Confirmed', value: n('Confirmed'), icon: 'checkmark-done-circle', tone: 'purple' },
-    { label: 'In Progress', value: n('In Progress'), icon: 'sync-circle', tone: 'blue' },
-    { label: 'Pending', value: n('Pending'), icon: 'time', tone: 'amber' },
-  ];
+//   const rows: { label: string; value: number; icon: keyof typeof Ionicons.glyphMap; tone: DTone }[] = [
+//     { label: 'Total Appointments', value: all.length, icon: 'calendar', tone: 'blue' },
+//     { label: 'Completed', value: n('Completed'), icon: 'checkmark-circle', tone: 'green' },
+//     { label: 'Confirmed', value: n('Confirmed'), icon: 'checkmark-done-circle', tone: 'purple' },
+//     { label: 'In Progress', value: n('In Progress'), icon: 'sync-circle', tone: 'blue' },
+//     { label: 'Pending', value: n('Pending'), icon: 'time', tone: 'amber' },
+//   ];
 
-  return (
-    <Panel>
-      {/* Collapsible Header */}
-      <Pressable
-        onPress={() => setExpanded((prev) => !prev)}
-        accessibilityRole="button"
-        accessibilityLabel="Toggle appointment summary"
-        accessibilityState={{ expanded }}
-        className="flex-row items-center justify-between"
-      >
-        <View className="flex-row items-center gap-2.5">
-          <View className="w-11 h-11 rounded-full bg-orange-100 items-center justify-center">
-            <Ionicons name="bar-chart" size={22} color="#F97316" />
-          </View>
-          <View>
-            <Text className="text-base font-bold text-slate-900">
-              Appointment Summary
-            </Text>
-            {!expanded && (
-              <Text className="text-xs text-gray-500 mt-0.5">
-                {all.length} total appointments
-              </Text>
-            )}
-          </View>
-        </View>
+//   return (
+//     <Panel>
+//       {/* Collapsible Header */}
+//       <Pressable
+//         onPress={() => setExpanded((prev) => !prev)}
+//         accessibilityRole="button"
+//         accessibilityLabel="Toggle appointment summary"
+//         accessibilityState={{ expanded }}
+//         className="flex-row items-center justify-between"
+//       >
+//         <View className="flex-row items-center gap-2.5">
+//           <View className="w-11 h-11 rounded-full bg-orange-100 items-center justify-center">
+//             <Ionicons name="bar-chart" size={22} color="#F97316" />
+//           </View>
+//           <View>
+//             <Text className="text-base font-bold text-slate-900">
+//               Appointment Summary
+//             </Text>
+//             {!expanded && (
+//               <Text className="text-xs text-gray-500 mt-0.5">
+//                 {all.length} total appointments
+//               </Text>
+//             )}
+//           </View>
+//         </View>
 
-        <View className="w-8 h-8 rounded-full bg-orange-50 items-center justify-center">
-          <Ionicons
-            name={expanded ? 'chevron-up' : 'chevron-down'}
-            size={19}
-            color="#F97316"
-          />
-        </View>
-      </Pressable>
+//         <View className="w-8 h-8 rounded-full bg-orange-50 items-center justify-center">
+//           <Ionicons
+//             name={expanded ? 'chevron-up' : 'chevron-down'}
+//             size={19}
+//             color="#F97316"
+//           />
+//         </View>
+//       </Pressable>
 
-      {/* Expandable Content */}
-      {expanded && (
-        <View className="gap-1.5 mt-4">
-          {rows.map((r) => (
-            <View
-              key={r.label}
-              className={cn(
-                'flex-row items-center justify-between rounded-xl px-3 py-2.5',
-                TONES[r.tone].pale
-              )}
-            >
-              <View className="flex-row items-center gap-2.5">
-                <View className="w-7 h-7 rounded-lg bg-white items-center justify-center">
-                  <Ionicons
-                    name={r.icon}
-                    size={18}
-                    color={TONES[r.tone].fg}
-                  />
-                </View>
-                <Text className="text-[13px] font-semibold text-slate-800">
-                  {r.label}
-                </Text>
-              </View>
+//       {/* Expandable Content */}
+//       {expanded && (
+//         <View className="gap-1.5 mt-4">
+//           {rows.map((r) => (
+//             <View
+//               key={r.label}
+//               className={cn(
+//                 'flex-row items-center justify-between rounded-xl px-3 py-2.5',
+//                 TONES[r.tone].pale
+//               )}
+//             >
+//               <View className="flex-row items-center gap-2.5">
+//                 <View className="w-7 h-7 rounded-lg bg-white items-center justify-center">
+//                   <Ionicons
+//                     name={r.icon}
+//                     size={18}
+//                     color={TONES[r.tone].fg}
+//                   />
+//                 </View>
+//                 <Text className="text-[13px] font-semibold text-slate-800">
+//                   {r.label}
+//                 </Text>
+//               </View>
 
-              <Text
-                style={{ color: TONES[r.tone].fg }}
-                className="text-base font-bold"
-              >
-                {r.value}
-              </Text>
-            </View>
-          ))}
-        </View>
-      )}
-    </Panel>
-  );
-}
+//               <Text
+//                 style={{ color: TONES[r.tone].fg }}
+//                 className="text-base font-bold"
+//               >
+//                 {r.value}
+//               </Text>
+//             </View>
+//           ))}
+//         </View>
+//       )}
+//     </Panel>
+//   );
+// }
 
+
+const MODE_FILTERS: { key: string; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { key: '', label: 'All Modes', icon: 'apps-outline' },
+  { key: 'Clinic Visit', label: 'Clinic Visit', icon: 'location-outline' },
+  { key: 'Online', label: 'Online', icon: 'videocam-outline' },
+  { key: 'Home Care', label: 'Home Care', icon: 'home-outline' },
+];
 
 /** Doctor schedule - web layout: title block, date navigator, summary panel, then the appointment list (requests / upcoming / past tabs too). */
 export default function DoctorScheduleScreen({ navigation, route }: any) {
@@ -129,6 +136,7 @@ export default function DoctorScheduleScreen({ navigation, route }: any) {
   const [day, setDay] = useState(todayKey);
   const [q, setQ] = useState('');
   const [active, setActive] = useState<string[]>([]);
+  const [mode, setMode] = useState(''); // web "All Modes" filter: Clinic Visit / Online / Home Care
   const [view, setView] = useState<'list' | 'calendar'>('list');
   const [resched, setResched] = useState<Appointment | null>(null);
   const days = useMemo(() => buildDays(21, dayDiff(day) - 3), [day]);
@@ -149,10 +157,10 @@ export default function DoctorScheduleScreen({ navigation, route }: any) {
 
   const all = rows.data ?? [];
   const list = useMemo(() => all
-    .filter((a) => (!active.length || active.includes(a.status)) && `${a.pet} ${a.owner ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()))
+    .filter((a) => (!active.length || active.includes(a.status)) && (!mode || a.mode === mode) && `${a.pet} ${a.owner ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => (tab === 'past' ? sortKey(b).localeCompare(sortKey(a)) : sortKey(a).localeCompare(sortKey(b)))),
-  [all, active, q, tab]);
-  const page = useInfiniteSlice(list, 8, `${tab}|${day}|${q}|${active.join()}`);
+  [all, active, mode, q, tab]);
+  const page = useInfiniteSlice(list, 8, `${tab}|${day}|${q}|${active.join()}|${mode}`);
   const count = (s: string) => all.filter((a) => a.status === s).length;
 
   const open = (a: Appointment) => navigation.navigate('DoctorAppointment', { id: a.id });
@@ -194,11 +202,20 @@ export default function DoctorScheduleScreen({ navigation, route }: any) {
                   <NavBtn icon="chevron-forward" label="Next day" onPress={() => setDay(shiftDay(day, 1))} />
                 </View>
                 <DateStrip days={days} value={day} onChange={setDay} />
-                {!rows.loading && <Summary all={all} />}
+                {/* {!rows.loading && <Summary all={all} />} */}
               </>
             )}
 
             <SearchBar value={q} onChangeText={setQ} placeholder="Search pet or owner…" />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 pr-4">
+              {MODE_FILTERS.map((m) => (
+                <Pressable key={m.key || 'all'} onPress={() => setMode(m.key)} accessibilityRole="button" accessibilityState={{ selected: mode === m.key }}
+                  className={cn('flex-row items-center gap-1.5 px-3 py-1.5 rounded-full border', mode === m.key ? 'bg-ink border-ink' : 'bg-white border-orange-100')}>
+                  <Ionicons name={m.icon} size={13} color={mode === m.key ? '#fff' : '#6B7280'} />
+                  <Text className={cn('text-[12px] font-bold', mode === m.key ? 'text-white' : 'text-ink')}>{m.label}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
             {showFilters && <FilterChips allCount={all.length} active={active} onChange={setActive}
               options={(tab === 'past' ? ['Completed', 'Cancelled'] : STATUSES).map((s) => ({ key: s, label: s, count: count(s), color: STATUS_META[s].color, soft: STATUS_META[s].soft }))} />}
             {(tab === 'upcoming' || tab === 'past') && <SegmentedTabs tabs={[{ key: 'list', label: 'List', icon: 'list-outline' }, { key: 'calendar', label: 'Calendar', icon: 'calendar-outline' }]} value={view} onChange={setView} />}

@@ -6,11 +6,11 @@ import { API_ORIGIN } from '../config/env';
 import type { Address, Appointment, Doctor, Notice, Offer, Order, OrderStatus, Pet, Product } from '../data/mock';
 import { speciesEmoji } from '../data/mock';
 import { formatAgeFromDob } from '../utils/petAge';
+import { shopperPricing } from '../utils/orders';
 import type { ApiUser } from './auth.service';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const num = (v: any, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export const absUrl = (u?: string | null) => {
   if (!u) return undefined;
@@ -82,6 +82,10 @@ export function mapUser(u: ApiUser) {
     createdAt: u.createdAt,
     isSubscribed: !!u.isSubscribed,
     subscriptionPlan: u.subscriptionPlan || '',
+    country: u.country || 'IN',
+    timeZone: u.timeZone || 'Asia/Kolkata',
+    currency: u.currency || 'INR',
+    regionSource: (u.regionSource === 'manual' ? 'manual' : 'auto') as 'auto' | 'manual',
   };
 }
 
@@ -101,11 +105,14 @@ export function mapPet(p: any): Pet {
     weight: w ? `${w} kg` : '',
     image: absUrl(p.image),
     favorite: !!p.favorite,
-    activity: p.activity ?? 100,
-    health: p.health ?? 100,
+    // null/undefined = nothing to measure yet - shown as "No data", never a fake 100% (web HeroSection)
+    activity: p.activity ?? undefined,
+    health: p.health ?? undefined,
+    healthFactors: Array.isArray(p.healthFactors) ? p.healthFactors : undefined,
     isMissing: !!p.isMissing,
     missingSince: p.missingSince || undefined,
     qrToken: p.qrToken || undefined,
+    petCode: p.petId || undefined,
   };
 }
 
@@ -139,6 +146,10 @@ export function mapAppointment(a: any): Appointment {
     doctorImage: absUrl(doc?.profileImage),
     doctorSpec: doc?.specialization,
     clinic: doc?.clinicName,
+    clinicAddress: clinicAddressLine(doc?.clinicLocation) || undefined,
+    clinicLat: Number.isFinite(Number(doc?.clinicLocation?.latitude)) && doc?.clinicLocation?.latitude != null ? Number(doc.clinicLocation.latitude) : undefined,
+    clinicLng: Number.isFinite(Number(doc?.clinicLocation?.longitude)) && doc?.clinicLocation?.longitude != null ? Number(doc.clinicLocation.longitude) : undefined,
+    petBreed: pet?.breed || undefined,
     fee: a.consultationFee,
     reason: a.reason || undefined,
     notes: a.notes || undefined,
@@ -182,9 +193,7 @@ const catEmoji = (name = '') => {
 };
 
 export function mapProduct(p: any): Product {
-  const disc = num(p.discount, 0);
-  const base = num(p.price, 0);
-  const price = disc > 0 ? num(p.discountPrice, round2(base - (base * disc) / 100)) : base;
+  const { price, mrp, off } = shopperPricing(p);
   const cat = p.category && typeof p.category === 'object' ? p.category : null;
   const images = (p.images || []).map(absUrl).filter(Boolean) as string[];
   return {
@@ -194,8 +203,8 @@ export function mapProduct(p: any): Product {
     categoryId: cat ? idOf(cat) : undefined,
     emoji: p.itemType === 'pet' ? '🐾' : catEmoji(cat?.name),
     price,
-    mrp: base,
-    off: disc > 0 ? Math.round(disc) : 0,
+    mrp,
+    off,
     rating: num(p.averageRating, 0),
     reviews: num(p.totalReviews, 0),
     source: p.storeName || 'WonPetpro Store',
@@ -206,6 +215,7 @@ export function mapProduct(p: any): Product {
     itemType: p.itemType === 'pet' ? 'pet' : 'product',
     storeManagerId: idOf(p.storeManagerId) || undefined,
     breed: p.breed || undefined,
+    gender: p.itemType === 'pet' && p.gender ? String(p.gender) : undefined,
     badge: p.badge || undefined,
     brand: (typeof p.brand === 'string' ? p.brand : p.brand?.name) || undefined,
     createdAt: p.createdAt || undefined,
@@ -303,7 +313,7 @@ return { id: idOf(n), icon: noticeIcon[n.type] || 'notifications', title: n.titl
 /* ---------------------------------- chat ----------------------------------- */
 import type { ChatContact, ChatMessage, ChatKind, Conversation, PresenceStatus } from '../data/chat';
 import type { Listing, Seller } from '../data/resell';
-import { CATEGORY_EMOJI, PET_CATEGORIES } from '../data/resell';
+import { CATEGORY_EMOJI, PET_CATEGORIES, clinicAddressLine } from '../data/resell';
 import type { ProductQuestion, Review } from '../data/reviews';
 
 export const kindFromApi = (t: string): ChatKind => (t === 'collaborator' ? 'collab' : t === 'resell' ? 'resell' : 'vet');
@@ -388,6 +398,8 @@ export function mapListing(l: any, meId: string): Listing {
     seller: s,
     status: l.status || 'Available',
     isActive: l.isActive !== false,
+    latitude: Number.isFinite(Number(l.latitude)) && l.latitude != null ? Number(l.latitude) : undefined,
+    longitude: Number.isFinite(Number(l.longitude)) && l.longitude != null ? Number(l.longitude) : undefined,
     isFeatured: !!l.isFeatured,
     views: num(l.views),
     favouritesCount: Array.isArray(l.favourites) ? l.favourites.length : num(l.favouritesCount),

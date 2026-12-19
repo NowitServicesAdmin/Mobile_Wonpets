@@ -2,13 +2,22 @@ import React, { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Share, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
-import { Empty } from '../../components/ui';
+import { Empty, cn } from '../../components/ui';
 import { DashboardSkeleton } from '../../components/Skeletons';
-import { toast } from '../../components/WonPetsAlert';
+import { WonPetsAlert, toast } from '../../components/WonPetsAlert';
+import BottomSheet from '../../components/common/BottomSheet';
+import DateFields from '../../components/DateFields';
+import { Button } from '../../components/ui';
 import { AreaChart, Donut, LoadError, SMCard, SMCardHead, SMPills, SMStat, SMStatGrid, SMTitle, SM_PAD, SM_TINT, inr0, inrShort, numShort } from '../../components/storeManager/SMUI';
 import { useRemote } from '../../hooks/useRemote';
-import { Reports, smService } from '../../services/storeManager.service';
+import { ReportQuery, ReportRange, Reports, smService } from '../../services/storeManager.service';
 import { useStoreManager } from '../../context/StoreManagerContext';
+import { useSettings } from '../../context/SettingsContext';
+import { growthChipOf, isFeatureAllowed, reportRangeError } from '../../utils/planLimits';
+
+const RANGES: ReportRange[] = ['7D', '30D', '3M', '6M', '1Y'];
+const localIso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
 
 type Tab = 'revenue' | 'orders' | 'products' | 'customers';
 const TABS: { key: Tab; label: string }[] = [{ key: 'revenue', label: 'Revenue' }, { key: 'orders', label: 'Orders' }, { key: 'products', label: 'Products' }, { key: 'customers', label: 'Customers' }];
@@ -32,24 +41,30 @@ const reportCsv = (r: Reports) => [
 /** Reports & Analytics (web ReportsPage): delivered totals, monthly trend per metric, top products, export. */
 export default function SMReportsScreen() {
   const { tick } = useStoreManager();
-  const q = useRemote(() => smService.reports(), [], tick);
+  const [period, setPeriod] = useState<ReportQuery>({ range: '30D' });
+  const q = useRemote(() => smService.reports(period), [period.range, period.startDate, period.endDate], tick);
   const [tab, setTab] = useState<Tab>('revenue');
+  const [customOpen, setCustomOpen] = useState(false);
+  const [draft, setDraft] = useState({ startDate: '', endDate: '' });
+  const today = localIso();
+  const draftError = reportRangeError(draft.startDate, draft.endDate, today);
+  // plan: "basic" analysis shows the summary only; export is its own switch (web usePlanLimits)
+  const { limits } = useSettings();
+  const canExport = isFeatureAllowed(limits?.limits, 'reportExport');
+  const hasAdvanced = limits?.limits?.reportAnalysis !== 'basic';
+  const periodLabel = period.range === 'custom' && period.startDate && period.endDate ? `${shortDate(period.startDate)} – ${shortDate(period.endDate)}` : period.range;
 
   if (q.loading && !q.data) return <DashboardSkeleton />;
   if (q.error && !q.data) return <LoadError message={q.error} onRetry={q.reload} />;
   const r = q.data!;
   const s = r.summary;
 
-  const series = r.monthly.map((m) => ({ label: m.month.slice(0, 3), value: m[tab] }));
+  // monthly buckets are "Jan 2026"-style, daily / weekly ones are short already
+  const series = r.monthly.map((m) => ({ label: r.granularity === 'Monthly' ? m.month.slice(0, 3) : m.month, value: m[tab] }));
   const total = tab === 'revenue' ? inrShort(s.revenue) : numShort(tab === 'orders' ? s.orders : tab === 'products' ? s.productsSold : s.customers);
   const fmt = tab === 'revenue' ? inrShort : numShort;
-  const growth = (k: 'revenue' | 'orders' | 'products' | 'customers') => {
-    const m = r.monthly; if (m.length < 2) return undefined;
-    const [p, c] = [m[m.length - 2][k], m[m.length - 1][k]];
-    if (!p) return undefined;
-    const v = Math.round(((c - p) / p) * 100);
-    return { label: `${v >= 0 ? '+' : ''}${v}%`, up: v >= 0 };
-  };
+  // growth vs the previous period of the same length, worked out by the server
+  const growth = (k: 'revenue' | 'orders' | 'products' | 'customers') => growthChipOf(r.growth[k]);
   const soldTotal = s.productsSold || r.topProducts.reduce((a, p) => a + p.sold, 0);
   const PIE = ['#F97316', '#8B5CF6', '#22C55E', '#3B82F6', '#EC4899', '#F59E0B'];
   const stats: SMStat[] = [
@@ -60,6 +75,7 @@ export default function SMReportsScreen() {
   ];
 
   const share = async (kind: 'text' | 'csv') => {
+    if (!canExport) return WonPetsAlert.error('Upgrade required', "Report export isn't included in your current plan. Upgrade your plan to download reports.");
     try {
       await Share.share({ title: 'WONPET Store Report', message: kind === 'csv' ? reportCsv(r) : reportText(r) });
     } catch { toast.error('Could not open the share sheet.'); }
@@ -79,20 +95,35 @@ export default function SMReportsScreen() {
             ))}
           </View>
         } />
+      <View className="flex-row flex-wrap items-center gap-1.5">
+        {RANGES.map((k) => (
+          <Pressable key={k} onPress={() => setPeriod({ range: k })} accessibilityRole="button" accessibilityState={{ selected: period.range === k }}
+            className={cn('px-3 py-1.5 rounded-full border', period.range === k ? 'bg-primary border-primary' : 'bg-white border-line')}>
+            <Text className={cn('text-[11.5px] font-bold', period.range === k ? 'text-white' : 'text-muted')}>{k}</Text>
+          </Pressable>
+        ))}
+        <Pressable onPress={() => { setDraft({ startDate: period.startDate ?? '', endDate: period.endDate ?? '' }); setCustomOpen(true); }} accessibilityRole="button" accessibilityLabel="Custom date range"
+          className={cn('flex-row items-center gap-1 px-3 py-1.5 rounded-full border', period.range === 'custom' ? 'bg-primary border-primary' : 'bg-white border-line')}>
+          <Ionicons name="calendar-outline" size={12} color={period.range === 'custom' ? '#fff' : colors.muted} />
+          <Text className={cn('text-[11.5px] font-bold', period.range === 'custom' ? 'text-white' : 'text-muted')}>{period.range === 'custom' ? periodLabel : 'Custom'}</Text>
+        </Pressable>
+      </View>
       <SMStatGrid stats={stats} />
 
       <SMCard>
         <SMPills value={tab} onChange={setTab} options={TABS} />
         <View className="flex-row items-center justify-between mt-2.5 mb-1">
-          <View><Text className="text-[13px] font-extrabold text-ink">{label} Overview</Text><Text className="text-[11px] text-muted">Monthly performance trend</Text></View>
+          <View><Text className="text-[13px] font-extrabold text-ink">{label} Overview</Text><Text className="text-[11px] text-muted">{r.granularity} report · {periodLabel}</Text></View>
           <Text className="text-[18px] font-black text-ink">{total}</Text>
         </View>
-        {series.length ? <AreaChart data={series} format={fmt} height={130} /> : <Empty emoji="📈" title="No data yet" body="Delivered orders build up this chart." />}
+        {!hasAdvanced
+          ? <Empty emoji="🔒" title="Advanced analysis is locked" body="Your plan shows the summary only. Upgrade your plan to see the trend chart and top products." />
+          : series.length ? <AreaChart data={series} format={fmt} height={130} /> : <Empty emoji="📈" title="No data yet" body="Delivered orders build up this chart." />}
       </SMCard>
 
       <SMCard>
-        <SMCardHead title="Top Selling Products" />
-        {r.topProducts.length ? (
+        <SMCardHead title="Top Selling Products" caption="Best performers in the selected period" />
+        {!hasAdvanced ? <Empty emoji="🔒" title="Upgrade to see top products" /> : r.topProducts.length ? (
           <View className="flex-row items-center gap-3">
             <Donut size={110} stroke={15} centerValue={soldTotal} centerLabel="Sold"
               data={r.topProducts.map((p, i) => ({ label: p.name, value: p.sold, color: PIE[i % PIE.length] }))} />
@@ -106,8 +137,17 @@ export default function SMReportsScreen() {
               ))}
             </View>
           </View>
-        ) : <Empty emoji="📦" title="No products sold yet" />}
+        ) : <Empty emoji="📦" title="No sales available" body="Nothing sold in this period." />}
       </SMCard>
+
+      <BottomSheet visible={customOpen} onClose={() => setCustomOpen(false)} title="Custom range"
+        footer={<Button disabled={!!draftError} title="Apply" onPress={() => { setPeriod({ range: 'custom', ...draft }); setCustomOpen(false); }} />}>
+        <View className="gap-3">
+          <DateFields label="Start date" value={draft.startDate} max={draft.endDate || today} onChange={(d) => setDraft((x) => ({ ...x, startDate: d }))} />
+          <DateFields label="End date" value={draft.endDate} min={draft.startDate || undefined} max={today} onChange={(d) => setDraft((x) => ({ ...x, endDate: d }))} />
+          {!!draftError && !!(draft.startDate && draft.endDate) && <Text className="text-[11.5px] text-red-500">{draftError}</Text>}
+        </View>
+      </BottomSheet>
     </ScrollView>
   );
 }

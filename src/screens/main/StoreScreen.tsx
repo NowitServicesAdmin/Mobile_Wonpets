@@ -21,6 +21,7 @@ import { Suggestion, useSuggestions } from '../../hooks/useSuggestions';
 import SuggestionDropdown from '../../components/common/SuggestionDropdown';
 import StoreHeader from '../../components/store/StoreHeader';
 import { inr } from '../../utils/orders';
+import { useAuth } from '../../context/AuthContext';
 
 export function ProductCard({ item, navigation }: { item: Product; navigation: any }) {
   const { wishlist, toggleWishlist, addToCart } = useCart();
@@ -34,14 +35,25 @@ export function ProductCard({ item, navigation }: { item: Product; navigation: a
         </Pressable>
         {item.off > 0 && <View className="absolute top-1.5 left-1.5 bg-red rounded-full px-2 py-[3px]"><Text className="text-white text-[10px] font-extrabold">{item.off}% OFF</Text></View>}
         {!!item.badge && <View className="absolute bottom-1.5 left-1.5 bg-primary rounded-full px-2.5 py-[3px]"><Text className="text-white text-[10px] font-bold">{item.badge}</Text></View>}
+        {item.itemType === 'pet' && !!item.gender && (
+          <View className="absolute bottom-1.5 right-1.5 flex-row items-center gap-0.5 bg-white/90 rounded-full px-2 py-[3px]">
+            <Ionicons name={item.gender === 'Male' ? 'male' : 'female'} size={10} color={item.gender === 'Male' ? colors.blue : colors.pink} />
+            <Text className="text-[10px] font-bold text-ink">{item.gender}</Text>
+          </View>
+        )}
         {out && <View className="absolute inset-0 bg-white/70 items-center justify-center"><Text className="text-red font-extrabold text-xs">Out of stock</Text></View>}
       </View>
       <Text className="text-[10px] font-extrabold tracking-widest text-primary uppercase" numberOfLines={1}>{item.brand ?? item.source}</Text>
       <Text className={T.h3} numberOfLines={1}>{item.name}</Text>
-      <View className="flex-row items-baseline gap-1.5">
-        <Text className="text-primary text-[19px] font-black">₹{item.price.toLocaleString('en-IN')}</Text>
+      {/* category + stock, like the web store card */}
+      <View className="flex-row items-center gap-1">
+        <Text className="text-[10px] text-muted flex-shrink" numberOfLines={1}>{item.itemType === 'pet' ? item.breed || item.category : item.category}</Text>
+        <Text className={cn('text-[10px] font-semibold', out ? 'text-red' : 'text-green')}>· {out ? 'Out of Stock' : 'In Stock'}</Text>
       </View>
-      {item.mrp > item.price ? <Text className="text-muted text-[11px]">M.R.P.: <Text className="line-through">₹{item.mrp.toLocaleString('en-IN')}</Text></Text> : <Text className="text-[11px] text-transparent">.</Text>}
+      <View className="flex-row items-baseline gap-1.5">
+        <Text className="text-primary text-[19px] font-black">{inr(item.price)}</Text>
+      </View>
+      {item.mrp > item.price ? <Text className="text-muted text-[11px]">M.R.P.: <Text className="line-through">{inr(item.mrp)}</Text></Text> : <Text className="text-[11px] text-transparent">.</Text>}
       <View className="flex-row items-center justify-between mt-0.5">
         {item.reviews > 0
           ? <View className="flex-row items-center gap-1"><Ionicons name="star" size={13} color={colors.yellow} /><Text className={T.small}>{item.rating.toFixed(1)} ({item.reviews})</Text></View>
@@ -69,6 +81,7 @@ const categoryIcon = (name: string): keyof typeof Ionicons.glyphMap => {
 
 export default function StoreScreen({ navigation, route }: any) {
   const { wishlist, cartCount } = useCart();
+  const isDoctor = useAuth().user?.role === 'doctor'; // doctors open the store from their app (no resell)
   const mode = 'Store' as 'Store' | 'ReSell'; // the ReSell pill opens the Resell marketplace screen instead of filtering
 
   // Coming from an offer banner: Store { storeManagerId, onOffer, category } (same params the web uses)
@@ -216,6 +229,7 @@ export default function StoreScreen({ navigation, route }: any) {
     <View className="flex-1 bg-cream">
       <StoreHeader
         navigation={navigation}
+        onBack={isDoctor && navigation.getState?.()?.type !== 'tab' ? () => navigation.goBack() : undefined}
         actions={[
           { icon: 'clipboard-outline', label: 'My orders', onPress: () => navigation.navigate('Orders') },
           { icon: 'heart-outline', label: 'Favourites', onPress: () => navigation.navigate('Wishlist'), badge: wishlist.length },
@@ -249,7 +263,7 @@ export default function StoreScreen({ navigation, route }: any) {
 
             <View className="flex-row items-center gap-2.5">
               <View className="flex-row bg-white border border-line rounded-full p-1">
-                {(['Store', 'ReSell'] as const).map((m) => (
+                {(isDoctor ? (['Store'] as const) : (['Store', 'ReSell'] as const)).map((m) => (
                   <Pressable key={m} onPress={() => (m === 'ReSell' ? navigation.navigate('Resell') : undefined)} className={cn('px-[18px] py-1.5 rounded-full', mode === m && 'bg-primary')}>
                     <Text className={cn('font-extrabold', mode === m ? 'text-white' : 'text-muted')}>{m}</Text>
                   </Pressable>

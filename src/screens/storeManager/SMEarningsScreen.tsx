@@ -36,8 +36,8 @@ export default function SMEarningsScreen({ navigation }: any) {
   const exportCsv = async () => {
     const rows = d?.transactions ?? [];
     if (!rows.length) return toast.error('No transactions to export yet.');
-    const header = ['Order ID', 'Date', 'Order Status', 'Payment Method', 'Payment Status', 'Gross Amount', 'Platform Fee', 'Net Amount', 'Payout Status'];
-    const lines = rows.map((r) => [r.orderId, new Date(r.date).toLocaleString('en-IN'), r.status, r.paymentMethod, r.paymentStatus, r.gross, r.platformFee, r.net, r.payoutStatus].map(csv).join(','));
+    const header = ['Order ID', 'Date', 'Order Status', 'Payment Method', 'Payment Status', 'Gross Sales', 'Coupons Funded', 'Net Amount', 'Payout Status'];
+    const lines = rows.map((r) => [r.orderId, new Date(r.date).toLocaleString('en-IN'), r.status, r.paymentMethod, r.paymentStatus, r.gross, r.couponCost, r.net, r.payoutStatus].map(csv).join(','));
     try { await Share.share({ title: 'Store earnings', message: [header.join(','), ...lines].join('\n') }); } catch { toast.error('Could not open the share sheet.'); }
   };
 
@@ -50,11 +50,11 @@ export default function SMEarningsScreen({ navigation }: any) {
   const breakdown = d.breakdown.map((b) => ({ label: b.name, value: b.value, color: b.color }));
   const breakdownTotal = breakdown.reduce((s, b) => s + b.value, 0);
   const payoutPct = sm.netEarnings > 0 ? Math.min(100, Math.round((sm.totalPayouts / sm.netEarnings) * 100)) : 0;
-  const feePct = sm.totalRevenue > 0 ? ((sm.platformFees / sm.totalRevenue) * 100).toFixed(1) : '0.0';
+  const couponPct = sm.totalRevenue > 0 ? ((sm.couponCost / sm.totalRevenue) * 100).toFixed(1) : '0.0';
   const tiles: { label: string; value: string; icon: Icon; tint: keyof typeof SM_TINT }[] = [
     { label: 'Total Revenue', value: inrShort(sm.totalRevenue), icon: 'wallet', tint: 'green' },
-    { label: `Platform Fees · ${feePct}%`, value: inrShort(sm.platformFees), icon: 'pie-chart', tint: 'purple' },
-    { label: 'COD Collected', value: inrShort(sm.codCollected), icon: 'cash', tint: 'blue' },
+    { label: `Coupons Funded · ${couponPct}%`, value: inrShort(sm.couponCost), icon: 'pricetag', tint: 'purple' },
+    { label: 'COD Earnings', value: inrShort(sm.codEarnings), icon: 'cash', tint: 'blue' },
     { label: 'Success Rate', value: `${d.successRate}%`, icon: 'shield-checkmark', tint: 'green' },
   ];
 
@@ -92,7 +92,7 @@ export default function SMEarningsScreen({ navigation }: any) {
 
       {/* revenue trend */}
       <SMCard>
-        <SMCardHead title="Revenue Trend" caption={`Last ${range} days`}
+        <SMCardHead title="Revenue Trend" caption={`Daily revenue from delivered orders · last ${range} days`}
           right={
             <View className="flex-row bg-cream rounded-full p-0.5 border border-line">
               {RANGES.map((r) => (
@@ -108,7 +108,14 @@ export default function SMEarningsScreen({ navigation }: any) {
             <Text style={{ color: changeColor(t.change) }} className="text-[10.5px] font-bold">{changeLabel(t.change)}</Text>
           </View>
         </View>
-        <AreaChart data={t.data} format={inrShort} maxLabels={6} height={125} />
+        <View>
+          <AreaChart data={t.data} format={inrShort} maxLabels={6} height={125} />
+          {!t.data.some((x) => x.value > 0) && (
+            <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
+              <Text className="text-[12px] text-muted bg-white/90 rounded-full px-3 py-1.5">No delivered orders in this period yet</Text>
+            </View>
+          )}
+        </View>
         <View className="flex-row mt-2 pt-2 border-t border-line">
           {([['Average Revenue', inrShort(t.average), colors.text], ['Peak Day', inrShort(t.peak), colors.text], ['Growth', changeLabel(t.change), changeColor(t.change)]] as const).map(([k, v, c]) => (
             <View key={k} className="flex-1 items-center"><Text className="text-[10.5px] text-muted">{k}</Text><Text style={{ color: c }} className="text-[14px] font-extrabold">{v}</Text></View>

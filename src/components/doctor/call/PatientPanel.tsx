@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { toast } from '../../WonPetsAlert';
 import { errorMessage } from '../../../services/api';
 import { callPanelApi } from '../../../services/callPanel.service';
+import { useVisitTypes } from '../../../hooks/useVisitTypes';
 
 type Tab = 'history' | 'prescription' | 'record';
 const TABS: { key: Tab; label: string; icon: any }[] = [
@@ -12,7 +13,6 @@ const TABS: { key: Tab; label: string; icon: any }[] = [
   { key: 'prescription', label: 'Add Medicine', icon: 'medkit-outline' },
   { key: 'record', label: 'Record', icon: 'document-text-outline' },
 ];
-const VISIT_TYPES = ['General', 'Vaccination', 'Surgery', 'Follow-up', 'Emergency']; // TODO: load from your visit-types API
 
 type Med = { id: string; name: string; dosage: string; frequency: string; duration: string; startDate: string; reminderTimes: string[] };
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -144,6 +144,7 @@ export default function PatientPanel({ appointment, appointmentId, onClose }: { 
 
   // ---- medical record (diagnosis is the shared one above)
   const [rec, setRec] = useState(blankRecord);
+  const visitTypes = useVisitTypes(rec.visitType);
   const [recId, setRecId] = useState<string | null>(null);
   const [recSnap, setRecSnap] = useState({ ...blankRecord, diagnosis: '' });
   const [recSave, setRecSave] = useState<'idle' | 'saving' | 'saved'>('idle');
@@ -284,7 +285,7 @@ export default function PatientPanel({ appointment, appointmentId, onClose }: { 
             <View className="bg-white rounded-2xl border border-orange-200 p-4">
               <Text className="text-[13px] font-bold text-slate-900 mb-2">Visit Type</Text>
               <View className="flex-row flex-wrap gap-2">
-                {VISIT_TYPES.map((v) => (
+                {visitTypes.map((v) => (
                   <Pressable key={v} onPress={() => setRec((r) => ({ ...r, visitType: v }))} className={`px-3 py-1.5 rounded-full border ${rec.visitType === v ? 'bg-orange-500 border-orange-500' : 'bg-white border-orange-200'}`}>
                     <Text className={`text-[12px] font-semibold ${rec.visitType === v ? 'text-white' : 'text-slate-700'}`}>{v}</Text>
                   </Pressable>

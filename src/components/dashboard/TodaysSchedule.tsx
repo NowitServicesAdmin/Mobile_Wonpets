@@ -8,6 +8,7 @@ import { Panel } from '../doctor/DoctorUI';
 import CompletableRow, { ROW_EXIT_TOTAL_MS } from './CompletableRow';
 import type { Pet } from '../../data/mock';
 import type { ScheduleItem } from '../../context/PetsContext';
+import { sharedByLabel } from '../../utils/sharedAccess';
 
 type Props = {
   pets: Pet[];
@@ -16,6 +17,8 @@ type Props = {
   onDeleteTask: (item: ScheduleItem) => void;
   onPauseTask: (item: ScheduleItem) => void;
   onAddSchedule: () => void;
+  /** opens the month task calendar */
+  onOpenCalendar?: () => void;
   onOpenPet: (pet: Pet) => void;
   initialPetId?: string;
 };
@@ -59,7 +62,7 @@ function DoneNote({ show }: { show: boolean }) {
   );
 }
 
-export default function TodaysSchedule({ pets, scheduleFor, completeTask, onDeleteTask, onPauseTask, onAddSchedule, onOpenPet, initialPetId }: Props) {
+export default function TodaysSchedule({ pets, scheduleFor, completeTask, onDeleteTask, onPauseTask, onAddSchedule, onOpenCalendar, onOpenPet, initialPetId }: Props) {
   const [idx, setIdx] = useState(0);
 
   useEffect(() => {
@@ -144,6 +147,11 @@ export default function TodaysSchedule({ pets, scheduleFor, completeTask, onDele
             {pending.length} {pending.length === 1 ? 'task' : 'tasks'} left{nextTask ? ` · Next ${nextTask.time}` : ''}
           </Text>
         </View>
+        {!!onOpenCalendar && (
+          <Pressable onPress={onOpenCalendar} accessibilityRole="button" accessibilityLabel="Open calendar" className="w-9 h-9 rounded-xl bg-orange-100 items-center justify-center active:opacity-80">
+            <Ionicons name="calendar-number-outline" size={18} color={colors.primary} />
+          </Pressable>
+        )}
         <Pressable onPress={onAddSchedule} accessibilityRole="button" accessibilityLabel="Add or manage tasks" className="w-9 h-9 rounded-xl bg-primary items-center justify-center active:opacity-80">
           <Ionicons name="alarm-outline" size={18} color="#fff" />
         </Pressable>
@@ -162,7 +170,7 @@ export default function TodaysSchedule({ pets, scheduleFor, completeTask, onDele
           <PetAvatar emoji={pet.emoji} image={pet.image} size={28} />
           <View className="flex-1">
             <Text maxFontSizeMultiplier={1.1} className="font-bold text-[13px] text-ink" numberOfLines={1}>{pet.name}</Text>
-            <Text maxFontSizeMultiplier={1.1} className="text-[10px] text-muted" numberOfLines={1}>{pet.breed}</Text>
+            <Text maxFontSizeMultiplier={1.1} className="text-[10px] text-muted" numberOfLines={1}>{(pet as { ownerId?: string }).ownerId ? sharedByLabel((pet as { ownerName?: string }).ownerName) : pet.breed}</Text>
           </View>
           <Ionicons name="chevron-forward" size={14} color="#CBD5E1" />
         </Pressable>
@@ -214,7 +222,7 @@ export default function TodaysSchedule({ pets, scheduleFor, completeTask, onDele
                         <Text className="font-bold text-primary">{task.time}</Text>{task.description ? `  ·  ${task.description}` : ''}
                       </Text>
                     </View>
-                    {isCustom && !isAppt && !isDone && (
+                    {isCustom && !isAppt && !isDone && !task.ownerId && (
                       <View className="flex-row gap-1.5">
                         <Pressable hitSlop={6} onPress={() => onPauseTask(task)} accessibilityLabel={`Pause ${task.title}`} className="w-7 h-7 rounded-full bg-white border border-line items-center justify-center"><Ionicons name="pause-outline" size={14} color="#64748B" /></Pressable>
                         <Pressable hitSlop={6} onPress={() => onDeleteTask(task)} accessibilityLabel={`Delete ${task.title}`} className="w-7 h-7 rounded-full bg-white border border-line items-center justify-center"><Ionicons name="trash-outline" size={13} color="#64748B" /></Pressable>

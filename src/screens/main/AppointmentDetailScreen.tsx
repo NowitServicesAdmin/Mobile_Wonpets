@@ -14,6 +14,7 @@ import { appointmentsService } from '../../services/appointments.service';
 import { usePets } from '../../context/PetsContext';
 import { useChat } from '../../context/ChatContext';
 import { inr } from '../../utils/orders';
+import { mapsUrl } from '../../data/resell';
 
 const messages: Record<string, string> = {
   Pending: 'Your request is waiting for confirmation from the doctor.',
@@ -72,6 +73,7 @@ export default function AppointmentDetailScreen({ route, navigation }: any) {
             <StatusPill status={a.status} size="md" />
           </View>
           <Text className="text-white text-[26px] font-black mt-3">{a.pet}</Text>
+          {!!(a.petBreed || a.age) && <Text className="text-white/85 text-[12px] font-semibold">{[a.petBreed, a.age].filter(Boolean).join(' • ')}</Text>}
           {!!a.visitType && <Text className="text-white/90 font-semibold">{a.visitType} visit</Text>}
           <Text className="text-white/75 text-[11px] font-bold mt-1">#{a.appointmentNo ?? a.id.slice(-8).toUpperCase()}</Text>
           <View className="flex-row gap-2 mt-4">
@@ -114,6 +116,18 @@ export default function AppointmentDetailScreen({ route, navigation }: any) {
           <InfoRow icon="time" k="Time" v={a.time} />
           <InfoRow icon="medkit" k="Type" v={a.mode} />
           {!!a.visitType && <InfoRow icon="paw" k="Visit for" v={a.visitType} />}
+          {(a.mode === 'Clinic Visit' || a.mode === 'Emergency') && (!!a.clinicAddress || a.clinicLat != null) && (
+            <View className="bg-cream rounded-2xl p-3 gap-2.5">
+              <View className="flex-row gap-2.5"><Ionicons name="location" size={16} color={colors.primary} /><View className="flex-1"><Text className="text-[11px] font-bold text-muted uppercase">Clinic location</Text><Text className="text-sm text-ink leading-5 mt-0.5">{a.clinicAddress || a.clinic || 'Clinic'}</Text></View></View>
+              {/* only while the visit is still ahead (web isVisitOpen) */}
+              {a.status !== 'Completed' && a.status !== 'Cancelled' && !!mapsUrl({ latitude: a.clinicLat, longitude: a.clinicLng, location: a.clinicAddress || '' }) && (
+                <Pressable onPress={() => Linking.openURL(mapsUrl({ latitude: a.clinicLat, longitude: a.clinicLng, location: a.clinicAddress || '' }))} accessibilityRole="link"
+                  className="flex-row items-center justify-center gap-1.5 bg-white border border-orange-200 rounded-xl py-2.5 active:opacity-80">
+                  <Ionicons name="navigate" size={15} color={colors.primary} /><Text className="text-[13px] font-bold text-primary">Get directions to clinic</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
           {a.mode === 'Home Care' && !!a.homeAddress && (
             <View className="bg-cream rounded-2xl p-3 flex-row gap-2.5"><Ionicons name="home" size={16} color={colors.primary} /><View className="flex-1"><Text className="text-[11px] font-bold text-muted uppercase">Home visit address</Text><Text className="text-sm text-ink leading-5 mt-0.5">{a.homeAddress}</Text></View></View>
           )}

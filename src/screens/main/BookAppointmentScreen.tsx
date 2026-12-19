@@ -14,11 +14,11 @@ import { WonPetsAlert, toast } from '../../components/WonPetsAlert';
 import { AppointmentMode, Doctor } from '../../data/mock';
 import { usePets } from '../../context/PetsContext';
 import { useCart } from '../../context/CartContext';
-import { inr } from '../../utils/orders';
+import { appointmentBill, eligibleDoctors, inr } from '../../utils/orders';
 import { getCurrentCoords } from '../../utils/location';
 import { ensurePermission } from '../../utils/permissions';
 import { payWithRazorpay, PaymentCancelled } from '../../utils/razorpay';
-import { appointmentsService } from '../../services/appointments.service';
+import { SlotRecommendation, TimePref, appointmentsService } from '../../services/appointments.service';
 import { errorMessage } from '../../services/api';
 import { to12h } from '../../services/mappers';
 import { useAuth } from '../../context/AuthContext';
@@ -63,7 +63,7 @@ export default function BookAppointmentScreen({ navigation, route }: any) {
   const [loadingDocs, setLoadingDocs] = useState(true);
   const [docNote, setDocNote] = useState('');
   const [visitTypes, setVisitTypes] = useState<string[]>(DEFAULT_VISIT_TYPES);
-  const [mode, setMode] = useState<AppointmentMode>('Clinic Visit');
+  const [mode, setMode] = useState<AppointmentMode>(route.params?.mode === 'Emergency' || route.params?.mode === 'Online' || route.params?.mode === 'Home Care' ? route.params.mode : 'Clinic Visit');
   const [doctorId, setDoctorId] = useState<string>(route.params?.doctorId ?? '');
   const [search, setSearch] = useState('');
   const [day, setDay] = useState(DAYS[0].key);
@@ -74,6 +74,12 @@ export default function BookAppointmentScreen({ navigation, route }: any) {
   const [files, setFiles] = useState<Attach[]>([]);
   const [addrSheet, setAddrSheet] = useState(false);
   const [booking, setBooking] = useState(false);
+  // fee + service charge the server sent with the slots (the server recalculates at payment)
+  const [quote, setQuote] = useState<{ fee?: number; serviceCharge?: number }>({});
+  // "Book with AI": earliest open slots across the nearest doctors who take this visit mode
+  const [aiPref, setAiPref] = useState<TimePref>('any');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiRecs, setAiRecs] = useState<SlotRecommendation[] | null>(null);
 
   const pet = pets.find((p) => p.id === petId);
   const doc = doctors.find((d) => d.id === doctorId);
@@ -82,6 +88,28 @@ export default function BookAppointmentScreen({ navigation, route }: any) {
   const isHome = mode === 'Home Care';
   const steps = [!!mode, !!doc, !!slot, !!pet && !!visitType, ...(isHome ? [!!selectedAddressId] : [])];
   const doneCount = steps.filter(Boolean).length;
+  const bill = appointmentBill(quote.fee ?? doc?.fee, quote.serviceCharge);
+
+  const findSlots = async (pref: TimePref = aiPref) => {
+    setAiPref(pref);
+    const eligible = eligibleDoctors(doctors, mode);
+    if (!eligible.length) { setAiRecs([]); return; }
+    setAiLoading(true);
+    try {
+      const r = await appointmentsService.recommendSlots({ doctorIds: eligible.map((d) => d.id), mode, timePref: pref });
+      if (r.serviceCharge !== undefined) setQuote((q) => ({ ...q, serviceCharge: r.serviceCharge }));
+      setAiRecs(r.recommendations.filter((x) => x.slots.length));
+    } catch (e) {
+      setAiRecs([]);
+      WonPetsAlert.error('Something went wrong', errorMessage(e));
+    } finally {
+      setAiLoading(false);
+    }
+  };
+  const pickRecommended = (doctor: string, date: string, time: string) => {
+    if (!DAYS.some((d) => d.key === date)) return toast.info('That day is outside the booking window. Please pick another slot.');
+    setDoctorId(doctor); setDay(date); setSlot(time);
+  };
 
   // doctors near the user (the server only lists doctors within range of the coordinates we send)
   useEffect(() => {
@@ -105,7 +133,7 @@ export default function BookAppointmentScreen({ navigation, route }: any) {
   }, []);
 
   const pickMode = (m: AppointmentMode) => {
-    setMode(m); setSlot(null);
+    setMode(m); setSlot(null); setAiRecs(null);
     if (doc && !supports(doc, m)) { const first = doctors.find((d) => supports(d, m)); if (first) setDoctorId(first.id); }
   };
   /** Adds files to the list, enforcing the file-count and 5 MB-per-file limits. */
@@ -194,6 +222,51 @@ export default function BookAppointmentScreen({ navigation, route }: any) {
         </Section>
 
         <Section>
+          <View className="flex-row items-center gap-2.5 mb-3">
+            <View className="w-9 h-9 rounded-xl bg-primary items-center justify-center"><Ionicons name="sparkles" size={17} color="#fff" /></View>
+            <View className="flex-1"><Text className={T.h3}>Book with AI</Text><Text className={T.small}>Find the earliest open slots with the nearest {mode === 'Online' ? 'online ' : ''}doctors.</Text></View>
+          </View>
+          <View className="flex-row flex-wrap gap-2 mb-3">
+            {(['any', 'morning', 'afternoon', 'evening'] as TimePref[]).map((k) => (
+              <Chip key={k} label={k === 'any' ? 'Any time' : k[0].toUpperCase() + k.slice(1)} active={aiPref === k} onPress={() => (aiRecs ? findSlots(k) : setAiPref(k))} />
+            ))}
+          </View>
+          {aiRecs === null ? (
+            <Button variant="outline" title="Find earliest slots" disabled={loadingDocs || aiLoading} icon={<Ionicons name="flash-outline" size={16} color={colors.primary} />} onPress={() => findSlots()} />
+          ) : aiLoading ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : !aiRecs.length ? (
+            <Text className={T.body + ' text-center py-2'}>No open slots found for {mode}{aiPref !== 'any' ? ` in the ${aiPref}` : ''} in the next 7 days.</Text>
+          ) : (
+            <View className="gap-2.5">
+              {aiRecs.map((rec) => {
+                const d = doctors.find((x) => x.id === rec.doctorId);
+                return (
+                  <View key={rec.doctorId} className="bg-cream border border-line rounded-2xl p-3 gap-2">
+                    <View className="flex-row items-center gap-2.5">
+                      <Avatar square image={d?.image} emoji={d?.emoji ?? '🩺'} size={38} />
+                      <View className="flex-1"><Text className={T.h3} numberOfLines={1}>{d?.name ?? 'Doctor'}</Text><Text className={T.small} numberOfLines={1}>{d ? `${d.spec} · ${d.distanceKm} km` : ''}</Text></View>
+                      <Text className="font-black text-primary-dark">{inr(rec.consultationFee)}</Text>
+                    </View>
+                    <View className="flex-row flex-wrap gap-2">
+                      {rec.slots.map((sl) => {
+                        const on = doctorId === rec.doctorId && day === sl.date && slot === sl.time;
+                        const dt = new Date(`${sl.date}T00:00:00`);
+                        return (
+                          <Pressable key={`${sl.date}${sl.time}`} onPress={() => pickRecommended(rec.doctorId, sl.date, sl.time)} className={cn('px-3 py-2 rounded-xl border', on ? 'bg-primary border-primary' : 'bg-white border-orange-200')}>
+                            <Text className={cn('text-[12px] font-bold', on ? 'text-white' : 'text-ink')}>{dt.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })} · {to12h(sl.time)}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+        </Section>
+
+        <Section>
           <Step n={2} title="Choose doctor" done={!!doc} hint={mode === 'Online' ? 'Doctors available for video consultation' : 'Nearest doctors first'} />
           <View className="flex-row items-center gap-2 bg-cream border border-line rounded-2xl px-3 mb-3">
             <Ionicons name="search-outline" size={18} color={colors.muted} />
@@ -206,7 +279,7 @@ export default function BookAppointmentScreen({ navigation, route }: any) {
             {list.map((d) => {
               const ok = supports(d, mode); const on = doctorId === d.id;
               return (
-                <Pressable key={d.id} disabled={!ok} onPress={() => { setDoctorId(d.id); setSlot(null); }} className={cn('flex-row items-center gap-3 p-3 rounded-2xl border-[1.5px]', on ? 'border-primary bg-primary-soft' : 'border-line bg-white', !ok && 'opacity-50')}>
+                <Pressable key={d.id} disabled={!ok} onPress={() => { setDoctorId(d.id); setSlot(null); setQuote((q) => ({ serviceCharge: q.serviceCharge })); }} className={cn('flex-row items-center gap-3 p-3 rounded-2xl border-[1.5px]', on ? 'border-primary bg-primary-soft' : 'border-line bg-white', !ok && 'opacity-50')}>
                   <View>
                     <Avatar square image={d.image} emoji={d.emoji} size={54} />
                     {on && <View className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-primary items-center justify-center border-2 border-white"><Ionicons name="checkmark" size={11} color="#fff" /></View>}
@@ -231,7 +304,7 @@ export default function BookAppointmentScreen({ navigation, route }: any) {
 
         <Section>
           <Step n={3} title="Date & time" done={!!slot} hint={doc ? `With ${doc.name}` : 'Choose a doctor first'} />
-          <SlotPicker day={day} slot={slot} onDay={setDay} onSlot={setSlot} doctorId={doctorId || undefined} />
+          <SlotPicker day={day} slot={slot} onDay={setDay} onSlot={setSlot} doctorId={doctorId || undefined} onQuote={setQuote} />
         </Section>
 
         {isHome && (
@@ -322,13 +395,17 @@ export default function BookAppointmentScreen({ navigation, route }: any) {
           {([['Type', mode], ['Doctor', doc?.name ?? 'Not selected'], ['Date & time', slot ? `${ddmm(dayObj.date)} · ${to12h(slot)}` : 'Not selected'], ['Pet', pet?.name ?? 'Not selected'], ['Visit for', visitType || 'Not selected'], ['Attachments', files.length ? `${files.length} file${files.length === 1 ? '' : 's'}` : 'None']] as [string, string][]).map(([k, v]) => (
             <View key={k} className="flex-row justify-between gap-3"><Text className={T.body}>{k}</Text><Text className={cn(T.h3, 'flex-shrink text-right')}>{v}</Text></View>
           ))}
-          <View className="flex-row justify-between pt-2.5 border-t border-orange-100"><Text className={T.h3}>Consultation fee</Text><Text className="text-lg font-black text-primary-dark">{inr(doc?.fee ?? 0)}</Text></View>
+          <View className="pt-2.5 border-t border-orange-100 gap-1.5">
+            <View className="flex-row justify-between"><Text className={T.body}>Consultation fee</Text><Text className={T.h3}>{inr(bill.fee)}</Text></View>
+            <View className="flex-row justify-between"><Text className={T.body}>Service charges</Text><Text className={T.h3}>{inr(bill.serviceCharge)}</Text></View>
+            <View className="flex-row justify-between pt-1.5 border-t border-orange-100"><Text className={T.h3}>Total to pay</Text><Text className="text-lg font-black text-primary-dark">{inr(bill.total)}</Text></View>
+          </View>
           <View className="flex-row items-start gap-2 bg-green-soft rounded-xl p-2.5"><Ionicons name="shield-checkmark" size={15} color={colors.green} /><Text className="text-xs text-ink flex-1">Pay securely with UPI, cards, netbanking or wallets. Your visit is confirmed instantly once payment succeeds.</Text></View>
         </Card>
       </ScrollView>
 
       <View style={{ paddingBottom: Math.max(insets.bottom, 12) }} className="bg-white border-t border-line px-4 pt-3 flex-row items-center gap-3">
-        <View><Text className={T.small}>Total</Text><Text className="text-[22px] font-black text-primary-dark leading-7">{inr(doc?.fee ?? 0)}</Text></View>
+        <View><Text className={T.small}>Total</Text><Text className="text-[22px] font-black text-primary-dark leading-7">{inr(bill.total)}</Text></View>
         <Button className="flex-1" disabled={booking || !doc} title={booking ? 'Booking…' : 'Pay & Book'} icon={<Ionicons name="lock-closed" size={16} color="#fff" />} onPress={book} />
       </View>
       <AddressSheet visible={addrSheet} onClose={() => setAddrSheet(false)} onSave={saveAddress} />

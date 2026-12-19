@@ -16,6 +16,10 @@ import { useDoctorActions } from '../../hooks/useDoctorActions';
 import { doctorService } from '../../services/doctor.service';
 import type { DoctorPatient } from '../../services/doctor.mappers';
 import { useDoctor } from '../../context/DoctorContext';
+import { useManaged } from '../../context/ManagedContext';
+import { useChat } from '../../context/ChatContext';
+import { useSharedToday } from '../../hooks/useSharedToday';
+import { SharedWithMeSection } from '../../components/dashboard/MyPetsSection';
 import { useAuth } from '../../context/AuthContext';
 import type { Appointment } from '../../data/mock';
 import { timeToMinutes } from '../../utils/schedule';
@@ -24,6 +28,8 @@ import { inr } from '../../utils/orders';
 import PlanEndedBanner from '../../components/settings/PlanEndedBanner';
 import ProfileCompletionCard from '../../components/ProfileCompletionCard';
 import { useProfileCompletion } from '../../hooks/useProfileCompletion';
+import { ClinicalUpdates, EarningsTrendPanel, PerformanceInsights } from '../../components/doctor/DashboardInsights';
+import type { EarningsRange } from '../../services/doctor.service';
 
 type Icon = keyof typeof Ionicons.glyphMap;
 
@@ -32,14 +38,14 @@ const DOCTOR_SECTION: Record<string, string> = { profile: 'profile', additional:
 
 type QuickAction = { title: string; icon: Icon; tone: DTone; go?: string; params?: object; action?: 'consultation' };
 /** Same six shortcuts, in the same order, as the web dashboard's "Quick Actions" panel. */
-const QUICK: QuickAction[] = [
-  { title: 'Availability', icon: 'calendar', tone: 'orange', go: 'Availability' },
-  { title: 'Consultation', icon: 'videocam', tone: 'green', action: 'consultation' },
-  { title: 'Prescription', icon: 'document-text', tone: 'pink', go: 'Prescriptions' },
-  { title: 'Follow-ups', icon: 'heart', tone: 'red', go: 'FollowUps' },
-  { title: 'Collaborations', icon: 'people', tone: 'blue', go: 'DoctorProfile', params: { open: 'shared' } },
-  { title: 'Medical Records', icon: 'folder-open', tone: 'purple', go: 'MedicalRecords' },
-];
+// const QUICK: QuickAction[] = [
+//   { title: 'Set Availability', icon: 'calendar', tone: 'orange', go: 'Availability' },
+//   { title: 'Start Consultation', icon: 'videocam', tone: 'green', action: 'consultation' },
+//   { title: 'Add Prescription', icon: 'document-text', tone: 'pink', go: 'Prescriptions' },
+//   { title: 'Add Treatment', icon: 'heart', tone: 'red', go: 'FollowUps' },
+//   { title: 'Manage Patients', icon: 'person-add', tone: 'blue', go: 'DoctorPatients' },
+//   { title: 'View Records', icon: 'folder-open', tone: 'purple', go: 'MedicalRecords' },
+// ];
 
 /** Same labels / colours the web uses for a patient's latest appointment status. */
 const patientStatus = (status?: string): { label: string; bg: string; fg: string } => {
@@ -185,16 +191,23 @@ function PatientSheet({ p, onClose, onRecords, onRx, onProfile, onCall, onResche
   );
 }
 
-/** Doctor dashboard - the web dashboard, stacked for a phone: stat cards, today's overview, quick actions, recent patients, collaborations, this month's stats. */
+/** Doctor dashboard - the web dashboard, stacked for a phone: hero chips, today's overview, quick actions, earnings trend, performance insights, recent patients, collaborations, this month's stats, clinical updates. */
 export default function DoctorHomeScreen({ navigation }: any) {
   const { tick } = useDoctor();
   const { user } = useAuth();
+  const { hasShared } = useManaged();
+  const shared = useSharedToday();
+  const { startConversation } = useChat();
   const completion = useProfileCompletion();
   const [resched, setResched] = useState<Appointment | null>(null);
   const [sheet, setSheet] = useState<DoctorPatient | null>(null);
   const dash = useRemote(() => doctorService.dashboard(), [], tick);
   const pending = useRemote(() => doctorService.pending(), [], tick);
-  const reload = () => { dash.reloadQuiet(); pending.reloadQuiet(); completion.refresh(); };
+  const hero = useRemote(() => doctorService.heroStats(), [], tick);
+  // Earnings Trend + Performance Insights follow the range chips (web: This Week / This Month / Last 3 Months / This Year)
+  const [earnRange, setEarnRange] = useState<Exclude<EarningsRange, 'custom'>>('month');
+  const earnings = useRemote(() => doctorService.earnings({ range: earnRange }), [earnRange], tick);
+  const reload = () => { dash.reloadQuiet(); pending.reloadQuiet(); hero.reloadQuiet(); earnings.reloadQuiet(); completion.refresh(); };
   const act = useDoctorActions(reload);
 
   const d = dash.data;
@@ -221,7 +234,7 @@ export default function DoctorHomeScreen({ navigation }: any) {
     if (a && a.mode === 'Online') return act.join(a);
     navigation.navigate('DoctorSchedule');
   };
-  const quick = (q: QuickAction) => (q.action === 'consultation' ? startConsultation(next) : navigation.navigate(q.go!, q.params));
+  // const quick = (q: QuickAction) => (q.action === 'consultation' ? startConsultation(next) : navigation.navigate(q.go!, q.params));
   const withSheet = (fn: (p: DoctorPatient) => void) => () => { const p = sheet; if (!p) return; setSheet(null); fn(p); };
 
   if (dash.loading && !d) return <DashboardSkeleton />;
@@ -240,10 +253,14 @@ export default function DoctorHomeScreen({ navigation }: any) {
   ];
   const collabs = d?.collaborations ?? [];
   const openCollabs = () => navigation.navigate('DoctorProfile', { open: 'shared', at: Date.now() });
+  const chatWithOwner = async (ownerId: string) => {
+    const cid = await startConversation('collab', ownerId);
+    if (cid) navigation.navigate('ChatThread', { conversationId: cid });
+  };
 
   return (
     <ScrollView className="flex-1 bg-cream" contentContainerClassName="p-3.5 gap-3 pb-8"
-      refreshControl={<RefreshControl refreshing={dash.refreshing} onRefresh={() => { dash.reload(); pending.reloadQuiet(); completion.refresh(); }} tintColor={colors.primary} />}>
+      refreshControl={<RefreshControl refreshing={dash.refreshing} onRefresh={() => { dash.reload(); pending.reloadQuiet(); hero.reloadQuiet(); earnings.reloadQuiet(); completion.refresh(); }} tintColor={colors.primary} />}>
 
       <PlanEndedBanner onRenew={() => navigation.navigate('DoctorProfile', { open: 'subscription', at: Date.now() })} />
 
@@ -256,8 +273,13 @@ export default function DoctorHomeScreen({ navigation }: any) {
         remaining={remaining.length} next={next} rate={d?.stats.completionRate ?? 0} earned={inr(d?.overview.revenue ?? 0)}
         onNext={() => next && open(next)} onEarnings={() => navigation.navigate('Earnings')} />
 
-      {/* stat cards - one row */}
-      {/* <CompactStatRow stats={stats.map((st) => ({ title: st.title, value: st.value, icon: st.icon, tone: st.tone, onPress: st.go }))} /> */}
+      {/* the web hero chips: today, patients, consultations this week, follow-ups */}
+      {/* <CompactStatRow stats={[
+        { title: 'Today', value: hero.data?.today ?? today.length, icon: 'calendar', tone: 'orange', onPress: () => navigation.navigate('DoctorSchedule') },
+        { title: 'Patients', value: hero.data?.patients ?? 0, icon: 'pulse', tone: 'blue', onPress: () => navigation.navigate('DoctorPatients') },
+        { title: 'Consults', value: hero.data?.consultations ?? 0, icon: 'medkit', tone: 'green', onPress: () => navigation.navigate('DoctorSchedule', { tab: 'past' }) },
+        { title: 'Follow-ups', value: hero.data?.followUps ?? 0, icon: 'repeat', tone: 'pink', onPress: () => navigation.navigate('FollowUps') },
+      ]} /> */}
 
       {/* new booking requests - the first one here, the rest in the schedule */}
       {requests.length > 0 && (
@@ -270,7 +292,7 @@ export default function DoctorHomeScreen({ navigation }: any) {
 
       {/* today's overview */}
       <Panel compact>
-        <PanelHeader compact icon="calendar" title="Today's Overview" action="Calendar" onAction={() => navigation.navigate('DoctorSchedule')} />
+        <PanelHeader compact icon="calendar" title="Today's Overview" action="Calendar" onAction={() => navigation.navigate('DoctorCalendar', { mode: 'doctor' })} />
         <View className="flex-row gap-2">
           <OverviewTile icon="calendar-outline" tone="purple" label="Next Appointment" value={next ? next.time : 'None'} sub={next?.pet || 'All done'} />
           <OverviewTile icon="time-outline" tone="orange" label="Working Hours" value={`${d?.overview.workingHours ?? 8} hrs`} sub="Today's Shift" />
@@ -322,7 +344,7 @@ export default function DoctorHomeScreen({ navigation }: any) {
       </Panel>
 
       {/* quick actions - 3 x 2 compact tiles */}
-      <Panel compact>
+      {/* <Panel compact>
         <PanelHeader compact icon="medkit" title="Quick Actions" />
         <View className="flex-row flex-wrap gap-2">
           {QUICK.map((q) => (
@@ -332,10 +354,14 @@ export default function DoctorHomeScreen({ navigation }: any) {
             </Pressable>
           ))}
         </View>
-      </Panel>
+      </Panel> */}
+
+      {/* earnings trend + performance insights (same range for both, like the web) */}
+      <EarningsTrendPanel data={earnings.data ?? null} range={earnRange} onRange={setEarnRange} onOpen={() => navigation.navigate('Earnings')} />
+      <PerformanceInsights data={earnings.data ?? null} range={earnRange} />
 
       {/* recent patients - four small circles side by side */}
-      <Panel compact>
+      {/* <Panel compact>
         <PanelHeader compact icon="paw" title="Recent Patients" action="View All" onAction={() => navigation.navigate('DoctorPatients')} />
         {d?.recentPatients.length ? (
           <View className="flex-row">
@@ -351,10 +377,21 @@ export default function DoctorHomeScreen({ navigation }: any) {
             })}
           </View>
         ) : <Text className="py-4 text-center text-sm text-slate-400">No patients yet. They will appear here after your first visit.</Text>}
-      </Panel>
+      </Panel> */}
+
+      {/* pets owners shared with this doctor (web side-nav "Shared Pets"): only while someone shares pets, opens inside the doctor's own pages */}
+      {hasShared && (
+        <SharedWithMeSection
+          pets={shared.pets}
+          onOpen={(p) => navigation.navigate('SharedPets', { petId: p.id })}
+          onChat={(p) => chatWithOwner(p.ownerId)}
+          onViewAll={() => navigation.navigate('SharedPets')}
+          onChatOwners={() => navigation.navigate('Chat', { tab: 'collab' })}
+        />
+      )}
 
       {/* collaborations - hidden when there are none, same as the web; top two only */}
-      {collabs.length > 0 && (
+      {/* {collabs.length > 0 && (
         <Panel compact>
           <PanelHeader compact icon="people" tone="blue" title="Collaborations" action="View All" onAction={openCollabs} />
           <View className="gap-1">
@@ -372,10 +409,10 @@ export default function DoctorHomeScreen({ navigation }: any) {
             ))}
           </View>
         </Panel>
-      )}
+      )} */}
 
       {/* this month's stats */}
-      <Panel compact>
+      {/* <Panel compact>
         <PanelHeader compact icon="bar-chart" title="This Month's Stats" />
         <View className="flex-row gap-2">
           {monthCards.map((m) => (
@@ -386,7 +423,10 @@ export default function DoctorHomeScreen({ navigation }: any) {
             </View>
           ))}
         </View>
-      </Panel>
+      </Panel> */}
+
+      {/* web Learning Hub: new medicines, hot topics, videos + a daily thought */}
+      <ClinicalUpdates />
 
       <PatientSheet p={sheet} onClose={() => setSheet(null)}
         onRecords={withSheet((p) => navigation.navigate('PatientDetail', { petId: p.petId, tab: 'history' }))}

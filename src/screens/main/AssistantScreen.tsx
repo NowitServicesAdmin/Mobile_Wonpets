@@ -17,6 +17,7 @@ import { doctorService } from '../../services/doctor.service';
 import { smService, courierHandles, OrderAction, SMOrder, SMProduct } from '../../services/storeManager.service';
 import { payWithRazorpay, PaymentCancelled } from '../../utils/razorpay';
 import { getCurrentCoords } from '../../utils/location';
+import { inr } from '../../utils/orders';
 import DateStrip, { buildDays, isoLocal } from '../../components/common/DateStrip';
 import { toast } from '../../components/WonPetsAlert';
 import { usePets } from '../../context/PetsContext';
@@ -220,7 +221,7 @@ function BookingFlow({ pets, user, addBot, addUser, onEnd, onBooked }: {
       addBot(r.doctors.every((d) => d.onlineOnly) ? 'No clinics are nearby, so these are doctors who offer online consultations. Pick one.' : `Here are doctors near you for ${m}. Pick one.`);
     } catch (e) { addBot(`I couldn't load doctors. ${errorMessage(e)}`); setStep('mode'); } finally { setLoading(false); }
   };
-  const pickDoctor = (d: Doctor) => { addUser(d.name); setDoc(d); addBot(`Great, ${d.name}${d.fee ? ` (₹${d.fee})` : ''}. Pick a day and a time.`); setStep('slot'); };
+  const pickDoctor = (d: Doctor) => { addUser(d.name); setDoc(d); addBot(`Great, ${d.name}${d.fee ? ` (${inr(d.fee)})` : ''}. Pick a day and a time.`); setStep('slot'); };
   const pickSlot = (date: string, time: string) => { addUser(`${prettyDay(date)}, ${to12h(time)}`); setWhen({ date, time }); addBot('What is the visit for?'); setStep('visit'); };
   const pickVisit = (v: string) => {
     addUser(v); setVisit(v);
@@ -231,7 +232,7 @@ function BookingFlow({ pets, user, addBot, addUser, onEnd, onBooked }: {
   };
   // the visit type is passed in because the state has not updated yet
   const summaryLater = (v: string, a?: Address) => {
-    addBot(`**Booking summary**\n- Pet: ${pet?.name}\n- Vet: ${doc?.name}${doc?.clinic ? ` (${doc.clinic})` : ''}\n- Visit: ${mode}, ${v}\n- When: ${when ? `${prettyDay(when.date)}, ${to12h(when.time)}` : ''}${a ? `\n- Address: ${a.doorNo ? `${a.doorNo}, ` : ''}${a.area}` : ''}\n- Fee: ₹${doc?.fee ?? 0}\n\nTap below to pay and confirm.`);
+    addBot(`**Booking summary**\n- Pet: ${pet?.name}\n- Vet: ${doc?.name}${doc?.clinic ? ` (${doc.clinic})` : ''}\n- Visit: ${mode}, ${v}\n- When: ${when ? `${prettyDay(when.date)}, ${to12h(when.time)}` : ''}${a ? `\n- Address: ${a.doorNo ? `${a.doorNo}, ` : ''}${a.area}` : ''}\n- Fee: ${inr(doc?.fee ?? 0)}\n\nTap below to pay and confirm.`);
   };
   const pickAddr = (a: Address) => { addUser(`${a.addressType}: ${a.area}`); setAddr(a); setStep('confirm'); summaryLater(visit, a); };
 
@@ -268,7 +269,7 @@ function BookingFlow({ pets, user, addBot, addUser, onEnd, onBooked }: {
             <View style={{ flex: 1 }}>
               <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '800', color: colors.ink }}>{d.name}</Text>
               <Text numberOfLines={1} style={{ fontSize: 11.5, color: '#64748B' }}>{[d.spec, d.clinic].filter(Boolean).join(' • ')}</Text>
-              <Text style={{ fontSize: 11.5, color: '#64748B' }}>{d.distanceKm ? `${d.distanceKm.toFixed(1)} km • ` : ''}{d.rating ? `★ ${d.rating} • ` : ''}₹{d.fee}</Text>
+              <Text style={{ fontSize: 11.5, color: '#64748B' }}>{d.distanceKm ? `${d.distanceKm.toFixed(1)} km • ` : ''}{d.rating ? `★ ${d.rating} • ` : ''}{inr(d.fee || 0)}</Text>
             </View>
             <Ionicons name="chevron-forward" size={14} color="#CBD5E1" />
           </Pressable>
@@ -276,7 +277,7 @@ function BookingFlow({ pets, user, addBot, addUser, onEnd, onBooked }: {
         {step === 'slot' && doc && <SlotChooser doctorId={doc.id} onPick={pickSlot} />}
         {step === 'visit' && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{visitTypes.map((v) => <Pill key={v} label={v} onPress={() => pickVisit(v)} />)}</View>}
         {step === 'address' && <View style={{ gap: 6 }}>{addrs.map((a) => <Pill key={a.id} label={`${a.addressType}: ${a.area}`} onPress={() => pickAddr(a)} />)}</View>}
-        {step === 'confirm' && <Pill on label={`Pay ₹${doc?.fee ?? 0} & confirm`} onPress={pay} />}
+        {step === 'confirm' && <Pill on label={`Pay ${inr(doc?.fee ?? 0)} & confirm`} onPress={pay} />}
         {step === 'paying' && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><ActivityIndicator color={colors.primary} /><Note text="Completing your payment..." /></View>}
         {step !== 'paying' && <View style={{ flexDirection: 'row' }}><Pill danger label="Cancel booking" onPress={cancel} /></View>}
       </Panel>
@@ -377,7 +378,7 @@ function StoreOrderCards() {
         const st = status[o.id] ?? o.status;
         const off = busy === o.id;
         return (
-          <Row key={o.id} title={`#${o.orderId} • ${o.customer.name || 'Customer'}`} sub={`${o.items.length} item${o.items.length === 1 ? '' : 's'} • ₹${Number(o.total).toLocaleString('en-IN')} • ${o.paymentMethod} • ${st}`} done={done[o.id]}>
+          <Row key={o.id} title={`#${o.orderId} • ${o.customer.name || 'Customer'}`} sub={`${o.items.length} item${o.items.length === 1 ? '' : 's'} • ${inr(Number(o.total))} • ${o.paymentMethod} • ${st}`} done={done[o.id]}>
             {st === 'Pending' && <Pill on disabled={off} label="Accept order" onPress={() => run(o, 'accept', 'Processing')} />}
             {st === 'Processing' && <Pill on disabled={off} label="Mark shipped" onPress={() => run(o, 'ship', 'Shipped')} />}
             {st === 'Shipped' && (courierHandles(o) ? <Note text="The courier marks this delivered." /> : <Pill on disabled={off} label="Mark delivered" onPress={() => run(o, 'deliver', 'Delivered')} />)}
@@ -496,8 +497,8 @@ function Bubble({ m, onLink, onProduct, onRetry, busy, onAddCart, renderWidget }
                   <View style={{ flex: 1 }}>
                     <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '700', color: colors.ink }}>{p.name}</Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={{ fontSize: 13, fontWeight: '800', color: colors.primaryDark }}>₹{Number(p.price).toLocaleString('en-IN')}</Text>
-                      {!!p.originalPrice && <Text style={{ fontSize: 11, color: '#94A3B8', textDecorationLine: 'line-through' }}>₹{Number(p.originalPrice).toLocaleString('en-IN')}</Text>}
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: colors.primaryDark }}>{inr(Number(p.price))}</Text>
+                      {!!p.originalPrice && <Text style={{ fontSize: 11, color: '#94A3B8', textDecorationLine: 'line-through' }}>{inr(Number(p.originalPrice))}</Text>}
                       {!!p.discount && p.discount > 0 && <Text style={{ fontSize: 11, fontWeight: '700', color: '#16A34A' }}>{p.discount}% off</Text>}
                     </View>
                   </View>

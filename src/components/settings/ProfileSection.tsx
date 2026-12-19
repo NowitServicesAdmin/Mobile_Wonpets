@@ -7,6 +7,7 @@ import { Button, Field, T, cn } from '../ui';
 import { WonPetsAlert } from '../WonPetsAlert';
 import LocationPicker from './LocationPicker';
 import LanguageSection from './LanguageSection';
+import RegionSection from './RegionSection';
 import { FormSkeleton } from '../Skeletons';
 import { AdditionalInfo } from '../../data/settings';
 import { PlaceDetails } from '../../services/location.service';
@@ -54,6 +55,7 @@ export default function ProfileSection() {
   const [newPhoto, setNewPhoto] = useState<string | undefined>();
   const [f, setF] = useState<AdditionalInfo>(info);
   const [langOpen, setLangOpen] = useState(false);
+  const [regionOpen, setRegionOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [savedCount, setSavedCount] = useState(0);
@@ -173,6 +175,17 @@ export default function ProfileSection() {
           <Ionicons name={langOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
         </Pressable>
         {langOpen && <View className="px-4 pb-4 border-t border-line pt-3"><LanguageSection /></View>}
+      </View>
+
+      {/* region, time & currency (saved on its own, like the web) */}
+      <View className="bg-white rounded-3xl border border-orange-100 overflow-hidden">
+        <Pressable onPress={() => setRegionOpen((o) => !o)} accessibilityRole="button" accessibilityLabel="Region, time and currency" accessibilityState={{ expanded: regionOpen }} className="flex-row items-center gap-2.5 p-4 active:bg-cream">
+          <View className="w-8 h-8 rounded-xl bg-green-soft items-center justify-center"><Ionicons name="globe-outline" size={17} color={colors.green} /></View>
+          <Text className="flex-1 text-[16px] font-extrabold text-ink">Region, time & currency</Text>
+          <Text noTranslate className="text-[13px] font-semibold text-muted">{user?.currency || 'INR'}</Text>
+          <Ionicons name={regionOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
+        </Pressable>
+        {regionOpen && <View className="px-4 pb-4 border-t border-line pt-3"><RegionSection /></View>}
       </View>
 
       <Button disabled={saving || deleting || !infoLoaded || !dirty || !name.trim()} title={saving ? 'Saving…' : 'Save Changes'} icon={<Ionicons name="checkmark-circle-outline" size={19} color="#fff" />} onPress={save} />

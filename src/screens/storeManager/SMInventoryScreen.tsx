@@ -22,7 +22,7 @@ const FILTERS = ['All', 'Low Stock', 'Out Of Stock', 'Inactive'].map((l) => ({ l
 const AVAIL = [{ label: 'Active', value: 'Active' }, { label: 'Inactive', value: 'Inactive' }];
 
 /** Inventory (web InventoryPage): stat cards, inventory alerts, top low stock items, searchable item list and the stock editor. */
-export default function SMInventoryScreen() {
+export default function SMInventoryScreen({ navigation }: any) {
   const { tick, syncNow } = useStoreManager();
   const q = useRemote(() => smService.products(), [], tick);
   const [search, setSearch] = useState('');
@@ -123,6 +123,9 @@ export default function SMInventoryScreen() {
               <Text className="text-[11px] text-muted" numberOfLines={1}>{p.categoryName || 'No category'} · Stock {numShort(p.stock)}</Text>
               <View className="flex-row gap-1.5"><Badge label={p.status === 'Active' ? 'Active' : 'Inactive'} tone={p.status === 'Active' ? 'green' : 'slate'} /><StockBadge status={stockStatus(p.stock)} /></View>
             </View>
+            <Pressable onPress={() => navigation.navigate('SMProducts', { viewProductId: p.id })} accessibilityRole="button" accessibilityLabel={`View ${p.name}`} hitSlop={6} className="w-8 h-8 rounded-lg bg-blue-50 items-center justify-center active:opacity-70">
+              <Ionicons name="eye-outline" size={15} color="#2563EB" />
+            </Pressable>
             <Pressable onPress={() => open(p)} accessibilityRole="button" accessibilityLabel={`Update stock for ${p.name}`} className="flex-row items-center gap-1 px-2.5 py-1.5 rounded-lg bg-orange-100 active:opacity-70">
               <Ionicons name="create-outline" size={13} color="#EA580C" /><Text className="text-orange-600 font-bold text-[12px]">Update</Text>
             </Pressable>

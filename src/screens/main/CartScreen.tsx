@@ -8,9 +8,11 @@ import { toast } from '../../components/WonPetsAlert';
 import { useCart } from '../../context/CartContext';
 import { inr } from '../../utils/orders';
 import { CartSkeleton } from '../../components/Skeletons';
+import { useAuth } from '../../context/AuthContext';
 
 export default function CartScreen({ navigation }: any) {
   const { cartItems, setQty, removeFromCart, clearCart, cartTotal, couponCode, offers, applyCoupon, removeCoupon, discount, loaded } = useCart();
+  const isDoctor = useAuth().user?.role === 'doctor';
   const items = cartItems.map(({ product, qty }) => ({ p: product, qty }));
   const savings = items.reduce((s, { p, qty }) => s + (p.mrp - p.price) * qty, 0) + discount;
   const total = cartTotal - discount; // delivery is added at checkout, once the address is known
@@ -19,7 +21,7 @@ export default function CartScreen({ navigation }: any) {
 
   if (!items.length) return (
     <View className="flex-1 bg-cream justify-center"><Empty emoji="🛒" title="Your cart is empty" body="Add food, toys and accessories for your pets." />
-      <View className="px-10"><Button title="Browse store" onPress={() => navigation.navigate('Main', { screen: 'Store' })} /></View></View>
+      <View className="px-10"><Button title="Browse store" onPress={() => navigation.navigate(isDoctor ? 'Store' : 'Main', isDoctor ? undefined : { screen: 'Store' })} /></View></View>
   );
 
   return (

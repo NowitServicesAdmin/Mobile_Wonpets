@@ -2,6 +2,7 @@
 // every filter is applied together, and each option (seller, rating, discount) gets a live count
 // that ignores its own selection, so the shopper can see what one more tap would give them.
 import { Product } from '../data/mock';
+import { formatMoney } from './region';
 
 export const RATING_OPTIONS = [4, 3, 2, 1];
 export const DISCOUNT_OPTIONS = [10, 25, 35, 50];
@@ -51,10 +52,10 @@ export const storeFilterCount = (f: StoreFilters) =>
 export const needsClientFilter = (f: StoreFilters) =>
   f.minPrice > 0 || f.minRating > 0 || f.minDiscount > 0 || f.stores.length > 0 || f.inStock || f.sort !== 'recommended';
 
-export const priceLabel = (n: number) => `Under ₹${n.toLocaleString('en-IN')}`;
+export const priceLabel = (n: number) => `Under ${formatMoney(n)}`;
 export const priceRangeLabel = (f: StoreFilters) =>
-  f.minPrice > 0 && f.maxPrice > 0 ? `₹${f.minPrice.toLocaleString('en-IN')} – ₹${f.maxPrice.toLocaleString('en-IN')}`
-  : f.minPrice > 0 ? `Over ₹${f.minPrice.toLocaleString('en-IN')}` : priceLabel(f.maxPrice);
+  f.minPrice > 0 && f.maxPrice > 0 ? `${formatMoney(f.minPrice)} – ${formatMoney(f.maxPrice)}`
+  : f.minPrice > 0 ? `Over ${formatMoney(f.minPrice)}` : priceLabel(f.maxPrice);
 
 type Skip = 'price' | 'rating' | 'discount' | 'stores' | 'stock';
 

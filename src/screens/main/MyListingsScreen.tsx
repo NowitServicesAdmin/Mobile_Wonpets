@@ -5,7 +5,7 @@ import { colors } from '../../theme';
 import { Button, Chip, Empty, T, Tone, cn } from '../../components/ui';
 import { ListingThumb } from '../../components/resell/ListingBits';
 import { WonPetsAlert, toast } from '../../components/WonPetsAlert';
-import { Listing, timeAgo } from '../../data/resell';
+import { Listing, displayStatus, timeAgo } from '../../data/resell';
 import { useResell } from '../../context/ResellContext';
 import { useChat } from '../../context/ChatContext';
 import { inr } from '../../utils/orders';
@@ -14,7 +14,7 @@ import { MyListingsSkeleton } from '../../components/Skeletons';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const TABS = ['All', 'Available', 'Sold', 'Inactive'] as const;
 const SORTS = ['Newest First', 'Most Viewed', 'Price: High to Low'] as const;
-const stateOf = (l: Listing) => (l.status === 'Sold' ? 'Sold' : l.isActive === false ? 'Inactive' : 'Available');
+const stateOf = displayStatus;
 const tone: Record<string, Tone> = { Available: 'green', Sold: 'red', Inactive: 'yellow' };
 
 function ActionBtn({ icon, label, onPress, color = colors.text, bg = 'bg-white', border = 'border-line', text = 'text-ink', disabled }: { icon: IconName; label: string; onPress: () => void; color?: string; bg?: string; border?: string; text?: string; disabled?: boolean }) {

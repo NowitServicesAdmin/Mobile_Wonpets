@@ -7,7 +7,7 @@ import { LiveSyncTickProvider } from '../../context/LiveSyncContext';
 /**
  * Doctors have no full LiveSyncProvider (no pets / cart / resell), but "Shared With Me" needs live data too.
  * Whenever the doctor's own live tick moves, re-read the invitations + shared accounts, and hand the same tick
- * to the shared screens (SharedHome / SharedPets) so they reload exactly like they do for owners.
+ * to the Shared Pets screen and the shared cards so they reload exactly like they do for owners.
  */
 export default function DoctorSharedBridge({ children }: { children: React.ReactNode }) {
   const { tick, unread, syncNow } = useDoctor();

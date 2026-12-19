@@ -13,15 +13,20 @@ import { usePets } from '../../context/PetsContext';
 import type { MedicalRecord, PetNote, Prescription, Vaccination } from '../../data/petRecords';
 import { isoToDDMM } from '../../services/mappers';
 import { petRecordsService, PetDetail } from '../../services/petRecords.service';
-import { getPetAgeLabel } from '../../utils/petAge';
+import { ACTIVITY_EXPLANATION, getPetAgeLabel, healthColor, healthExplanation } from '../../utils/petAge';
 
-function MetricBar({ label, value, color }: { label: string; value: number; color: string }) {
-  const v = Math.min(Math.max(value, 0), 100);
+// value null/undefined = nothing to measure yet - "No data", never a fake 100% (web HeroSection MetricBar)
+function MetricBar({ label, value, color, onInfo }: { label: string; value?: number | null; color: string; onInfo?: () => void }) {
+  const has = value != null;
+  const v = has ? Math.min(Math.max(value, 0), 100) : 0;
   return (
-    <View className="flex-1 bg-white rounded-2xl border border-line px-3 py-2.5" accessible accessibilityLabel={`${label} ${v} percent`}>
-      <View className="flex-row items-baseline justify-between">
-        <Text maxFontSizeMultiplier={1.1} className="text-xs text-muted">{label}</Text>
-        <Text maxFontSizeMultiplier={1.1} className="text-[17px] font-black text-ink">{v}%</Text>
+    <View className="flex-1 bg-white rounded-2xl border border-line px-3 py-2.5" accessible={!onInfo} accessibilityLabel={`${label} ${has ? `${v} percent` : 'no data'}`}>
+      <View className="flex-row items-center justify-between">
+        <View className="flex-row items-center gap-1">
+          <Text maxFontSizeMultiplier={1.1} className="text-xs text-muted">{label}</Text>
+          {!!onInfo && <Pressable onPress={onInfo} hitSlop={10} accessibilityRole="button" accessibilityLabel={`How ${label} works`}><Ionicons name="information-circle-outline" size={14} color={colors.muted} /></Pressable>}
+        </View>
+        <Text maxFontSizeMultiplier={1.1} className={cn('font-black', has ? 'text-[17px] text-ink' : 'text-[13px] text-muted')}>{has ? `${v}%` : 'No data'}</Text>
       </View>
       <View className="mt-1.5 h-1.5 rounded-full bg-gray-100 overflow-hidden"><View style={{ width: `${v}%`, backgroundColor: color }} className="h-full rounded-full" /></View>
     </View>
@@ -157,6 +162,7 @@ export default function PetProfileScreen({ route, navigation }: any) {
                 <Chip label={pet.breed} tone="orange" />
                 {pet.isMissing && <Chip label="Missing" tone="red" />}
               </View>
+              {!!pet.petCode && <Text selectable className="text-[11px] font-semibold text-muted">Pet ID: {pet.petCode}</Text>}
             </View>
           </View>
           <View className="flex-row flex-wrap gap-2">
@@ -165,8 +171,8 @@ export default function PetProfileScreen({ route, navigation }: any) {
             <InfoPill icon="barbell-outline" color={colors.blue} text={pet.weight} />
           </View>
           <View className="flex-row gap-2.5">
-            <MetricBar label="Health" value={pet.health ?? 100} color={colors.green} />
-            <MetricBar label="Activity" value={pet.activity ?? 100} color={colors.yellow} />
+            <MetricBar label="Health" value={pet.health} color={healthColor(pet.health)} onInfo={() => WonPetsAlert.info('How Health works', healthExplanation(pet))} />
+            <MetricBar label="Activity" value={pet.activity} color={colors.yellow} onInfo={() => WonPetsAlert.info('How Activity works', ACTIVITY_EXPLANATION)} />
           </View>
           <View className="flex-row gap-2.5">
             <DateMetric label="Last check" value={lastLabel} color={colors.blue} icon="checkmark-done-outline" />
@@ -183,7 +189,7 @@ export default function PetProfileScreen({ route, navigation }: any) {
         <QRCodeCard pet={pet} />
         <StatsGrid appointments={visits} />
         <AppointmentsCard appointments={visits} onOpen={(id) => navigation.navigate('AppointmentDetail', { id })} />
-        <MedicalRecordsCard records={records} loading={recordsLoading} />
+        <MedicalRecordsCard records={records} loading={recordsLoading} onOpenAppointment={(id) => navigation.navigate('AppointmentDetail', { id })} />
         <PrescriptionCard prescription={rx} loading={recordsLoading} />
         <VaccinationsCard vaccinations={vaccines} loading={recordsLoading} />
         {notes.length > 0 && <NotesCard notes={notes} />}

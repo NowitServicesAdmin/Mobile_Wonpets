@@ -7,7 +7,7 @@ import AddressSheet from '../../components/store/AddressSheet';
 import { toast } from '../../components/WonPetsAlert';
 import { Address, PaymentMethod } from '../../data/mock';
 import { useCart } from '../../context/CartContext';
-import { inr } from '../../utils/orders';
+import { checkoutSummary, deliveryEta, inr } from '../../utils/orders';
 import { ordersService, Quote } from '../../services/store.service';
 import { errorMessage } from '../../services/api';
 import { PaymentCancelled } from '../../utils/razorpay';
@@ -54,7 +54,9 @@ export default function CheckoutScreen({ navigation }: any) {
     ordersService.quote(selectedAddressId, method).then((q) => live && setQuote(q), (e) => live && setQuoteError(errorMessage(e)));
     return () => { live = false; };
   }, [selectedAddressId, method, cartItems.length, couponCode]);
-  const total = quote?.totalAmount ?? cartTotal - discount;
+  const sum = checkoutSummary(quote, { subtotal: cartTotal, discount, couponCode });
+  const total = sum.total;
+  const eta = deliveryEta(quote);
   const ordered = expanded ? addresses : [...addresses].sort((a, b) => Number(b.id === selectedAddressId) - Number(a.id === selectedAddressId));
   const visible = expanded ? ordered : ordered.slice(0, VISIBLE);
 
@@ -152,11 +154,11 @@ export default function CheckoutScreen({ navigation }: any) {
               <Text className="font-bold text-ink">{inr(p.price * qty)}</Text>
             </View>
           ))}
-          <View className="flex-row justify-between mt-1"><Text className={T.body}>Subtotal</Text><Text className={T.h3}>{inr(cartTotal)}</Text></View>
-          {discount > 0 && <View className="flex-row justify-between"><Text className="text-green font-semibold">Coupon ({couponCode})</Text><Text className="text-green font-bold">-{inr(discount)}</Text></View>}
+          <View className="flex-row justify-between mt-1"><Text className={T.body}>Subtotal</Text><Text className={T.h3}>{inr(sum.subtotal)}</Text></View>
+          {sum.discount > 0 && <View className="flex-row justify-between"><Text className="text-green font-semibold">{sum.couponCode ? `Coupon (${sum.couponCode})` : 'Discount'}</Text><Text className="text-green font-bold">-{inr(sum.discount)}</Text></View>}
           <View className="flex-row justify-between"><Text className={T.body}>Delivery</Text><Text className={T.h3}>{quote ? inr(quote.shippingCharge) : quoteError ? '—' : 'Calculating…'}</Text></View>
           {!!quoteError && <Text className="text-red text-xs font-semibold">{quoteError}</Text>}
-          {!!quote?.etaDays && <View className="flex-row items-center gap-1.5"><Ionicons name="time-outline" size={14} color={colors.muted} /><Text className={T.small}>Delivery in about {quote.etaDays} day{quote.etaDays > 1 ? 's' : ''}{quote.courierName ? ` · ${quote.courierName}` : ''}</Text></View>}
+          {!!eta && <View className="flex-row items-center gap-1.5"><Ionicons name="time-outline" size={14} color={colors.muted} /><Text className={T.small}>{eta}</Text></View>}
           <View className="flex-row justify-between pt-2.5 border-t border-orange-100"><Text className={T.h3}>Total</Text><Text className="text-xl font-black text-primary-dark">{inr(total)}</Text></View>
         </Card>
       </ScrollView>

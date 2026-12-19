@@ -2,6 +2,7 @@ import { api, fileFromUri } from './api';
 import { absUrl } from './mappers';
 import type { AdditionalInfo, Collaborator, DirectoryUser, SharedPet, Invitation, NotificationPrefs, Plan, SettingsDoc, Subscription, EndedPlan, PlanLimits } from '../data/settings';
 import { defaultPrefs, emptyInfo } from '../data/settings';
+import type { Region, RegionSource } from '../utils/region';
 
 const multipart = { headers: { 'Content-Type': 'multipart/form-data' } };
 const isoDay = (d?: string | null) => (d ? String(d).slice(0, 10) : '');
@@ -211,5 +212,20 @@ export const settingsService = {
     const { data } = await api.get('/settings/contact');
     const c = data.contact;
     return c ? { email: c.email || '', phone: c.phone || '', address: c.address || '' } : null;
+  },
+  /* region (country / time zone / currency) - stored on the user record, same calls as the web */
+  async region() {
+    const { data } = await api.get('/users/region');
+    return data.region as (Region & { regionSource: RegionSource }) | undefined;
+  },
+  /** `source: 'auto'` is ignored by the server once the user picked their own values; `reset` switches back to automatic. */
+  async saveRegion(payload: Partial<Region> & { source: RegionSource; reset?: boolean }) {
+    const { data } = await api.put('/users/region', payload);
+    return { applied: !!data.applied, region: data.region as (Region & { regionSource: RegionSource }) | undefined };
+  },
+  /** 1 INR = rates[CODE]. Public route. */
+  async currencyRates() {
+    const { data } = await api.get('/users/region/rates');
+    return (data.rates || null) as Record<string, number> | null;
   },
 };

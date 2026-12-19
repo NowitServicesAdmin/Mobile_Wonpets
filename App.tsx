@@ -45,11 +45,16 @@ function Shell() {
         <ChatProvider>
           <SettingsProvider scope="doctor">
             <DoctorProvider>
-              <DoctorSharedBridge>
-                <StatusBar style="dark" />
-                <DoctorNavigator />
-                <AlertHost />
-              </DoctorSharedBridge>
+              {/* doctors can shop in the store too (web /doctor/store) */}
+              <CartProvider>
+                <ReviewsProvider>
+                  <DoctorSharedBridge>
+                    <StatusBar style="dark" />
+                    <DoctorNavigator />
+                    <AlertHost />
+                  </DoctorSharedBridge>
+                </ReviewsProvider>
+              </CartProvider>
             </DoctorProvider>
           </SettingsProvider>
         </ChatProvider>

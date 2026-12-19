@@ -16,6 +16,9 @@ export type ListingInput = {
   originalPrice?: number;
   quantity: number;
   location: string;
+  /** pickup point picked from the location search (the web requires it for a new listing) */
+  latitude?: number;
+  longitude?: number;
   description: string;
   isFeatured?: boolean;
   isActive?: boolean;
@@ -29,6 +32,7 @@ const toForm = (p: Partial<ListingInput>) => {
     const v = p[k];
     if (v !== undefined && v !== null) f.append(k, String(v));
   });
+  if (p.latitude != null && p.longitude != null) { f.append('latitude', String(p.latitude)); f.append('longitude', String(p.longitude)); }
   if (p.isFeatured !== undefined) f.append('isFeatured', String(p.isFeatured));
   if (p.isActive !== undefined) f.append('isActive', String(p.isActive));
   if (p.photos) {
@@ -67,6 +71,11 @@ export const resellService = {
   async get(id: string, meId: string): Promise<Listing> {
     const { data } = await api.get(`/resell/${id}`);
     return mapListing(data.listing, meId);
+  },
+  /** Similar listings picked by the server (GET /resell/:id/similar) - web ResellView "Similar listings". */
+  async similar(id: string, meId: string): Promise<Listing[]> {
+    const { data } = await api.get(`/resell/${id}/similar`);
+    return (data.listings || []).map((l: any) => mapListing(l, meId));
   },
   async favourites(meId: string): Promise<Listing[]> {
     const { data } = await api.get('/resell/favourites');

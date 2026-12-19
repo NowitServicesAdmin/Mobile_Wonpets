@@ -19,12 +19,15 @@ export default function OrdersScreen({ route, navigation }: any) {
   return (
     <FlatList className="flex-1 bg-cream" contentContainerClassName="p-4 gap-3 pb-8" data={list} keyExtractor={(o) => o.id} refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await refreshOrders(); setRefreshing(false); }}
       ListHeaderComponent={
-        <View className="flex-row flex-wrap gap-2 mb-3">
-          {filters.map((x) => (
-            <Pressable key={x} onPress={() => setF(x)} className={cn('px-3.5 py-2 rounded-full border', f === x ? 'bg-primary border-primary' : 'bg-white border-line')}>
-              <Text className={cn('font-bold text-xs', f === x ? 'text-white' : 'text-ink')}>{x}</Text>
-            </Pressable>
-          ))}
+        <View className="mb-3 gap-2">
+          <Text className={T.small}>{orders.length} order{orders.length !== 1 ? 's' : ''} placed</Text>
+          <View className="flex-row flex-wrap gap-2">
+            {filters.map((x) => (
+              <Pressable key={x} onPress={() => setF(x)} className={cn('px-3.5 py-2 rounded-full border', f === x ? 'bg-primary border-primary' : 'bg-white border-line')}>
+                <Text className={cn('font-bold text-xs', f === x ? 'text-white' : 'text-ink')}>{x === 'All' ? 'All Orders' : x}</Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
       }
       ListEmptyComponent={<Empty emoji="📦" title="No orders" body="Orders in this status will show up here." />}

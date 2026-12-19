@@ -6,14 +6,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
 import { cn } from '../ui';
 import { Photo } from '../Avatar';
-import { toast } from '../WonPetsAlert';
+import { WonPetsAlert, toast } from '../WonPetsAlert';
+import type { PlanLock } from '../../utils/planLimits';
 import { ensurePermission } from '../../utils/permissions';
 import type { OfferStatus, SMOrderStatus, StockStatus } from '../../services/storeManager.service';
+import { formatMoney, formatMoneyCompact, getRegion, hasRate } from '../../utils/region';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
 /* ------------------------------- money ------------------------------- */
-export const inr0 = (n: number) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+/** Exact money in the user's currency (Settings > Region); amounts are stored in INR. */
+export const inr0 = (n: number) => formatMoney(Number(n || 0));
 /** 2.50 -> "2.5", 12.00 -> "12" (no dangling zeros in short numbers). */
 const trim = (n: number, digits: number) => String(Number(n.toFixed(digits)));
 /**
@@ -32,6 +35,7 @@ export const numShort = (n: number) => {
 /** Short money: ₹9,850 stays exact; ₹12.5K / ₹2.48L / ₹1.2Cr from ₹10,000 up. Exact amounts (order totals, prices) use inr0. */
 export const inrShort = (n: number) => {
   const v = Number(n || 0);
+  if (getRegion().currency !== 'INR' && hasRate(getRegion().currency)) return Math.abs(v) < 1e4 ? formatMoney(v) : formatMoneyCompact(v);
   return v < 0 ? `-₹${numShort(Math.abs(v))}` : `₹${numShort(v)}`;
 };
 export const changeLabel = (c: number | null | undefined) => (c === null || c === undefined ? 'New' : `${c > 0 ? '+' : ''}${c}%`);
@@ -429,4 +433,10 @@ export function SMPills<K extends string>({ value, onChange, options }: { value:
       })}
     </View>
   );
+}
+
+/** Mobile version of the web "View plans" prompt: shows why it is locked and opens the store manager's Subscription page. */
+export async function promptUpgrade(lock: PlanLock, navigation: any) {
+  const r = await WonPetsAlert.confirm(lock.code === 'PLAN_FEATURE_LOCKED' ? 'Feature locked' : 'Plan limit reached', lock.message, { confirmText: 'View plans', cancelText: 'Not now' });
+  if (r.isConfirmed) navigation.navigate('SMMain', { screen: 'SMProfile', params: { open: 'subscription', at: Date.now() } });
 }

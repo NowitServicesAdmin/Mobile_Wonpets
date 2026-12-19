@@ -11,6 +11,9 @@ import { ChoiceRow, FieldLabel, ImagePickerGrid, inr0 } from '../../components/s
 import { errorMessage } from '../../services/api';
 import { ProductInput, SMCategory, emptyProduct, smService } from '../../services/storeManager.service';
 import { useStoreManager } from '../../context/StoreManagerContext';
+import { useSettings } from '../../context/SettingsContext';
+import { storeAddLock } from '../../utils/planLimits';
+import { promptUpgrade } from '../../components/storeManager/SMUI';
 import useFormDirty from '../../hooks/useFormDirty';
 
 const numOnly = (v: string, decimals = true) => (decimals ? v.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1') : v.replace(/[^\d]/g, ''));
@@ -20,12 +23,22 @@ export default function SMProductFormScreen({ navigation, route }: any) {
   const id: string | undefined = route.params?.id;
   const insets = useSafeAreaInsets();
   const { syncNow } = useStoreManager();
-  const [f, setF] = useState<ProductInput>({ ...emptyProduct, category: route.params?.category ?? '' });
+  const { limits } = useSettings();
+  const [f, setF] = useState<ProductInput>({
+    ...emptyProduct,
+    category: route.params?.category ?? '',
+    // prefilled from "Add to store" after a photo search
+    ...(route.params?.itemType === 'pet' || route.params?.itemType === 'product' ? { itemType: route.params.itemType } : {}),
+    ...(route.params?.name ? { name: String(route.params.name) } : {}),
+    ...(route.params?.breed ? { breed: String(route.params.breed) } : {}),
+  });
   const [categories, setCategories] = useState<SMCategory[]>([]);
   const [existing, setExisting] = useState<string[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // products and pet listings have separate plan caps; a new item is checked against its own type
+  const typeLock = id ? null : storeAddLock(limits)[f.itemType];
   const set = (p: Partial<ProductInput>) => setF((x) => ({ ...x, ...p }));
   // Edit: Save works only after a change (incl. photos). Add: only when every required field is valid.
   const dirty = useFormDirty({ f, picked, existing }, `${id ?? 'new'}|${loading}`);
@@ -92,6 +105,7 @@ export default function SMProductFormScreen({ navigation, route }: any) {
   const save = async () => {
     const err = validate();
     if (err) return WonPetsAlert.warning('Check the form', err);
+    if (typeLock?.locked) return promptUpgrade(typeLock, navigation);
     setSaving(true);
     try {
       const res = id ? await smService.updateProduct(id, f, picked, existing) : await smService.createProduct(f, picked);
@@ -111,6 +125,7 @@ export default function SMProductFormScreen({ navigation, route }: any) {
         <FormCard icon="information-circle-outline" title="Basic details">
           <ChoiceRow label="Item type" value={f.itemType} onChange={(itemType) => set({ itemType })}
             options={[{ key: 'product', label: 'Product', icon: 'cube-outline' }, { key: 'pet', label: 'Pet', icon: 'paw-outline' }]} />
+          {!!typeLock?.locked && <Notice tone="warning" icon="lock-closed">{typeLock.message}</Notice>}
           {f.itemType === 'pet' && (
             <Notice tone="info" icon="paw">Pets are not bought or delivered through the app. Pet owners will contact you using the phone number and email on your profile — you and the buyer agree on delivery and payment.</Notice>
           )}

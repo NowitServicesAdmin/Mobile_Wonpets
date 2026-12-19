@@ -1,16 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, Share, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Linking, Modal, Pressable, ScrollView, Share, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme';
 import { Button, Empty, T, cn } from '../../components/ui';
 import { HeartButton, ListingCard } from '../../components/resell/ListingBits';
 import { WonPetsAlert, toast } from '../../components/WonPetsAlert';
-import { timeAgo } from '../../data/resell';
+import { displayStatus, isValidOffer, mapsUrl, offerChips, offerMessage, timeAgo } from '../../data/resell';
 import { useResell } from '../../context/ResellContext';
 import { useChat } from '../../context/ChatContext';
 import { inr } from '../../utils/orders';
 import { ListingDetailSkeleton } from '../../components/Skeletons';
+import { resellService } from '../../services/resell.service';
+import { useAuth } from '../../context/AuthContext';
+import type { Listing } from '../../data/resell';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const Row = ({ k, v }: { k: string; v?: string | number }) => (v === undefined || v === '' ? null : <View className="flex-row justify-between items-center py-2.5 border-b border-line"><Text className={T.body}>{k}</Text><Text className="text-sm font-bold text-ink">{v}</Text></View>);
@@ -33,10 +36,21 @@ export default function ListingDetailScreen({ route, navigation }: any) {
   const { listings, addRecent, markSold, deleteListing, loadListing } = useResell();
   const { startConversation } = useChat();
   const l = listings.find((x) => x.id === route.params.id);
+  const { user } = useAuth();
+  // the server's similar listings (web ResellView); until they arrive / if the call fails, the ones already loaded are used
+  const [serverSimilar, setServerSimilar] = useState<Listing[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    setServerSimilar(null);
+    resellService.similar(route.params.id, user?.id ?? '').then((r) => { if (live) setServerSimilar(r); }, () => {});
+    return () => { live = false; };
+  }, [route.params.id, user?.id]);
   const [page, setPage] = useState(0);
   const counted = useRef(false);
   const [chatting, setChatting] = useState(false);
   const [fetching, setFetching] = useState(true);
+  const [offerOpen, setOfferOpen] = useState(false);
+  const [offer, setOffer] = useState('');
   // fetch the full listing (seller details, phone) - the list only has the basics
   useEffect(() => { setFetching(true); loadListing(route.params.id).finally(() => setFetching(false)); }, [route.params.id]);
   useEffect(() => { if (l && !counted.current && l.sellerId !== 'me') { counted.current = true; addRecent(l.id); } }, [l?.id]);
@@ -46,18 +60,22 @@ export default function ListingDetailScreen({ route, navigation }: any) {
   const seller = l.seller ?? { name: 'Seller', emoji: '🙂', phone: '', since: '' };
   const mine = l.sellerId === 'me';
   const sold = l.status === 'Sold';
+  const unavailable = displayStatus(l) !== 'Available';
+  const mapLink = mapsUrl(l);
   const slides = l.photos.length ? l.photos : [''];
   const off = l.originalPrice && l.originalPrice > l.price ? Math.round((1 - l.price / l.originalPrice) * 100) : 0;
-  const similar = listings.filter((x) => x.id !== l.id && x.status === 'Available' && x.isActive && (x.category === l.category || x.listingType === l.listingType)).slice(0, 6);
+  const similar = serverSimilar?.length ? serverSimilar.filter((x) => x.id !== l.id).slice(0, 6) : listings.filter((x) => x.id !== l.id && x.status === 'Available' && x.isActive && (x.category === l.category || x.listingType === l.listingType)).slice(0, 6);
   const fromSeller = l.seller?.listingsCount ?? listings.filter((x) => x.sellerId === l.sellerId && x.status === 'Available' && x.isActive).length;
 
-  const chat = async () => {
+  const chat = async (draft?: string) => {
     if (chatting || !l.sellerUserId) return;
     setChatting(true);
     const id = await startConversation('resell', l.sellerUserId, { id: l.id, title: l.title, price: l.price, emoji: l.emoji });
     setChatting(false);
-    if (id) navigation.navigate('ChatThread', { conversationId: id });
+    if (id) navigation.navigate('ChatThread', { conversationId: id, draft });
   };
+  const openOffer = () => { setOffer(String(Math.round(l.price * 0.9))); setOfferOpen(true); };
+  const sendOffer = async () => { setOfferOpen(false); await chat(offerMessage(l.title, inr(Number(offer)))); };
   const share = () => Share.share({ message: `${l.title} - ${inr(l.price)} on WONPET Resell\nhttps://wonpet.app/resell/${l.id}` });
   const onDelete = async () => {
     const r = await WonPetsAlert.delete('Delete this listing?', 'This action cannot be undone.', { confirmText: 'Yes, delete' });
@@ -112,7 +130,7 @@ export default function ListingDetailScreen({ route, navigation }: any) {
               <Text className="text-[30px] leading-[34px] font-black text-primary-dark">{inr(l.price)}</Text>
               {off > 0 && <View className="flex-row items-center gap-2 pb-1"><Text className="text-muted line-through">{inr(l.originalPrice!)}</Text><View className="bg-green-soft rounded-md px-2 py-0.5"><Text className="text-green text-[11px] font-extrabold">{off}% OFF</Text></View></View>}
             </View>
-            <View className="flex-row items-center gap-1.5 bg-cream rounded-xl px-3 py-2.5"><Ionicons name="location" size={15} color={colors.primary} /><Text className="text-[13px] text-ink flex-1">{l.location}</Text></View>
+            <View className="flex-row items-center gap-1.5 bg-cream rounded-xl px-3 py-2.5"><Ionicons name="location" size={15} color={colors.primary} /><Text className="text-[13px] text-ink flex-1">{l.location}</Text>{!!mapLink && <Pressable onPress={() => Linking.openURL(mapLink)} hitSlop={8}><Text className="text-xs font-extrabold text-primary-dark">Open in Maps</Text></Pressable>}</View>
             <View className="flex-row bg-cream rounded-xl py-2.5">
               <View className="flex-1 flex-row items-center justify-center gap-1.5"><Ionicons name="eye-outline" size={14} color={colors.muted} /><Text className="text-xs font-bold text-ink">{l.views}</Text><Text className={T.small}>views</Text></View>
               <View className="w-px bg-line" />
@@ -127,7 +145,7 @@ export default function ListingDetailScreen({ route, navigation }: any) {
 
           <Block icon="list" title="Details">
             <View className="-mt-1">
-              <Row k="Type" v={l.listingType} /><Row k="Category" v={l.category === 'Others' && l.customCategory ? l.customCategory : l.category} /><Row k="Breed" v={l.breed} /><Row k="Age" v={l.age} /><Row k="Gender" v={l.gender} /><Row k="Brand" v={l.brand} /><Row k="Condition" v={l.condition} />{l.listingType === 'Product' && <Row k="Quantity" v={l.quantity} />}<Row k="Status" v={l.status} />
+              <Row k="Type" v={l.listingType} /><Row k="Category" v={l.category === 'Others' && l.customCategory ? l.customCategory : l.category} /><Row k="Breed" v={l.breed} /><Row k="Age" v={l.age} /><Row k="Gender" v={l.gender} /><Row k="Brand" v={l.brand} /><Row k="Condition" v={l.condition} />{l.listingType === 'Product' && <Row k="Quantity" v={l.quantity} />}<Row k="Status" v={displayStatus(l)} />
             </View>
           </Block>
 
@@ -168,11 +186,26 @@ export default function ListingDetailScreen({ route, navigation }: any) {
           </View>
         ) : (
           <View className="flex-row gap-4 items-center">
-            <View><Text className="text-[11px] text-muted font-semibold">Price</Text><Text className="text-xl font-black text-ink">{inr(l.price)}</Text></View>
-            <Button className="flex-1" disabled={sold || chatting} title={sold ? 'Sold' : chatting ? 'Opening chat…' : 'Chat with Seller'} icon={<Ionicons name="chatbubble-ellipses" size={18} color="#fff" />} onPress={chat} />
+            <View><Text className="text-[11px] text-muted font-semibold">Price</Text><Text className="text-lg font-black text-ink">{inr(l.price)}</Text></View>
+            <Button className="flex-1 px-3" variant="outline" disabled={unavailable || chatting} title="Make an offer" icon={<Ionicons name="pricetag-outline" size={17} color={colors.primary} />} onPress={openOffer} />
+            <Button className="flex-1 px-3" disabled={unavailable || chatting} title={sold ? 'Sold' : unavailable ? 'Unavailable' : chatting ? 'Opening chat…' : 'Chat'} icon={<Ionicons name="chatbubble-ellipses" size={18} color="#fff" />} onPress={() => chat()} />
           </View>
         )}
       </View>
+      <Modal visible={offerOpen} transparent animationType="slide" onRequestClose={() => setOfferOpen(false)}>
+        <Pressable className="flex-1 bg-black/50 justify-end" onPress={() => setOfferOpen(false)}>
+          <Pressable onPress={() => {}} style={{ paddingBottom: Math.max(insets.bottom, 16) }} className="bg-white rounded-t-3xl p-5 gap-3">
+            <Text className={T.h2}>Make an offer</Text>
+            <Text className={T.small}>Seller's price: {inr(l.price)}</Text>
+            <View className="flex-row items-center h-12 rounded-xl border border-line px-3 gap-2"><Text className="text-muted font-bold">₹</Text><TextInput value={offer} onChangeText={setOffer} keyboardType="number-pad" autoFocus className="flex-1 text-lg font-bold text-ink" /></View>
+            <View className="flex-row flex-wrap gap-2">
+              {offerChips(l.price).map((c) => <Pressable key={c.pct} onPress={() => setOffer(String(c.value))} className={cn('px-3 py-1.5 rounded-full border', Number(offer) === c.value ? 'border-primary bg-primary-soft' : 'border-line')}><Text className="text-xs font-bold text-ink">{inr(c.value)} ({c.pct}% off)</Text></Pressable>)}
+            </View>
+            <Text className={T.small}>Your offer is sent to the seller as a chat message.</Text>
+            <Button title="Send offer in chat" disabled={!isValidOffer(offer) || chatting} onPress={sendOffer} />
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }

@@ -202,8 +202,15 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export type Overview = { products: number; categories: number; inventory: number; orders: number; customers: number; reviews: number; offers: number };
 
 export type ReportMonth = { month: string; revenue: number; orders: number; products: number; customers: number };
+/** Web ReportsPage periods; 'custom' needs startDate + endDate (YYYY-MM-DD). */
+export type ReportRange = '7D' | '30D' | '3M' | '6M' | '1Y' | 'custom';
+export type ReportQuery = { range: ReportRange; startDate?: string; endDate?: string };
 export type Reports = {
   summary: { revenue: number; orders: number; productsSold: number; customers: number };
+  /** % change vs the previous period of the same length (null = nothing to compare) */
+  growth: { revenue: number | null; orders: number | null; products: number | null; customers: number | null };
+  /** bucket size the server picked for the chart: Daily / Weekly / Monthly */
+  granularity: string;
   monthly: ReportMonth[];
   topProducts: { id: string; name: string; sold: number; revenue: number }[];
 };
@@ -213,15 +220,15 @@ export type Earnings = {
   stats: Record<'revenue' | 'orders' | 'net' | 'payouts' | 'pending', EarningsStat>;
   trend: { data: { label: string; value: number }[]; periodTotal: number; change: number | null; average: number; peak: number };
   breakdown: { name: string; value: number; color: string }[];
-  summary: { totalRevenue: number; netEarnings: number; totalPayouts: number; pendingPayout: number; platformFees: number; codCollected: number };
+  summary: { totalRevenue: number; netEarnings: number; totalPayouts: number; pendingPayout: number; couponCost: number; codEarnings: number };
   successRate: number;
   weekly: { revenue: number; change: number | null };
-  transactions: { orderId: string; date: string; status: string; paymentMethod: string; paymentStatus: string; gross: number; platformFee: number; net: number; payoutStatus: string }[];
+  transactions: { orderId: string; date: string; status: string; paymentMethod: string; paymentStatus: string; gross: number; couponCost: number; net: number; payoutStatus: string }[];
 };
 const stat = (s: any): EarningsStat => ({ value: num(s?.value), change: s?.change ?? null, spark: (s?.spark || []).map((x: any) => num(x)) });
 
 export type Customer = { id: string; name: string; email: string; image?: string; orders: number; totalSpent: number; status: string; joinedAt?: string };
-export type SMReview = { id: string; customer: string; product: string; rating: number; text: string; status: 'Pending' | 'Approved' | 'Rejected'; createdAt: string };
+export type SMReview = { id: string; customer: string; product: string; productId?: string; rating: number; text: string; status: 'Pending' | 'Approved' | 'Rejected'; createdAt: string };
 export type Pickup = {
   status: 'not_set' | 'not_synced' | 'pending_verification' | 'active' | 'failed';
   shippingEnabled: boolean; addressComplete: boolean;
@@ -389,7 +396,7 @@ export const smService = {
     const { data } = await api.get('/reviews/store-manager');
     const s = data.stats || {};
     return {
-      reviews: (data.reviews || []).map((r: any) => ({ id: idOf(r), customer: r.customerId?.name || 'Customer', product: r.productId?.name || 'Product', rating: num(r.rating), text: r.review || '', status: r.status || 'Pending', createdAt: r.createdAt })),
+      reviews: (data.reviews || []).map((r: any) => ({ id: idOf(r), customer: r.customerId?.name || 'Customer', product: r.productId?.name || 'Product', productId: r.productId?._id ? String(r.productId._id) : undefined, rating: num(r.rating), text: r.review || '', status: r.status || 'Pending', createdAt: r.createdAt })),
       stats: { average: Math.round(num(s.averageRating) * 10) / 10, pending: num(s.pending), approved: num(s.approved), rejected: num(s.rejected), total: num(s.total) },
     };
   },
@@ -421,15 +428,24 @@ export const smService = {
   toggleOffer: (id: string) => api.patch(`/offers/${id}/status`).then((r) => r.data),
 
   /* ---- reports / earnings ---- */
-  async reports(): Promise<Reports> {
+  async reports(q: ReportQuery = { range: '30D' }): Promise<Reports> {
+    // same params as the web: the server cuts days in the phone's time zone
+    let tz: string | undefined;
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { tz = undefined; }
+    const params = { range: q.range, ...(q.range === 'custom' ? { startDate: q.startDate, endDate: q.endDate } : {}), ...(tz ? { tz } : {}) };
+    // on a basic plan the chart / top-products calls are refused; that must not hide the summary totals
     const [s, c, t] = await Promise.all([
-      api.get('/store-orders/report-summary').then((r) => r.data),
-      soft(api.get('/store-orders/report-chart').then((r) => r.data)),
-      soft(api.get('/store-orders/report-top-products').then((r) => r.data)),
+      api.get('/store-orders/report-summary', { params }).then((r) => r.data),
+      soft(api.get('/store-orders/report-chart', { params }).then((r) => r.data)),
+      soft(api.get('/store-orders/report-top-products', { params }).then((r) => r.data)),
     ]);
     const sum = s?.summary || {};
+    const g = sum.growth || {};
+    const pct = (v: any) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
     return {
       summary: { revenue: num(sum.revenue), orders: num(sum.orders), productsSold: num(sum.productsSold), customers: num(sum.customers) },
+      growth: { revenue: pct(g.revenue), orders: pct(g.orders), products: pct(g.products), customers: pct(g.customers) },
+      granularity: String(c?.granularity || 'Daily'),
       monthly: (c?.data || []).map((m: any) => ({ month: String(m.month), revenue: num(m.revenue), orders: num(m.orders), products: num(m.products), customers: num(m.customers) })),
       topProducts: (t?.products || []).map((p: any, i: number) => ({ id: idOf(p.product) || `${i}`, name: p.product?.name || 'Product deleted', sold: num(p.sold), revenue: num(p.revenue) })),
     };
@@ -443,10 +459,10 @@ export const smService = {
       stats: { revenue: stat(s.revenue), orders: stat(s.orders), net: stat(s.net), payouts: stat(s.payouts), pending: stat(s.pending) },
       trend: { data: (t.data || []).map((d: any) => ({ label: String(d.name ?? ''), value: num(d.value) })), periodTotal: num(t.periodTotal), change: t.change ?? null, average: num(t.average), peak: num(t.peak) },
       breakdown: (data.breakdown || []).map((b: any) => ({ name: b.name, value: num(b.value), color: b.color || '#F97316' })),
-      summary: { totalRevenue: num(sm.totalRevenue), netEarnings: num(sm.netEarnings), totalPayouts: num(sm.totalPayouts), pendingPayout: num(sm.pendingPayout), platformFees: num(sm.platformFees), codCollected: num(sm.codCollected) },
+      summary: { totalRevenue: num(sm.totalRevenue), netEarnings: num(sm.netEarnings), totalPayouts: num(sm.totalPayouts), pendingPayout: num(sm.pendingPayout), couponCost: num(sm.couponCost), codEarnings: num(sm.codEarnings) },
       successRate: num(data.successRate),
       weekly: { revenue: num(data.weekly?.revenue), change: data.weekly?.change ?? null },
-      transactions: (data.transactions || []).map((r: any) => ({ orderId: r.orderId, date: r.date, status: r.status, paymentMethod: r.paymentMethod, paymentStatus: r.paymentStatus, gross: num(r.gross), platformFee: num(r.platformFee), net: num(r.net), payoutStatus: r.payoutStatus })),
+      transactions: (data.transactions || []).map((r: any) => ({ orderId: r.orderId, date: r.date, status: r.status, paymentMethod: r.paymentMethod, paymentStatus: r.paymentStatus, gross: num(r.gross), couponCost: num(r.couponCost), net: num(r.net), payoutStatus: r.payoutStatus })),
     };
   },
 

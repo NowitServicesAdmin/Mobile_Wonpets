@@ -9,7 +9,10 @@ export type ClassifyResult = {
   vetDisclaimer?: string; careNotes?: string;
   details?: { description?: string };
   feedingGuide?: { foodType?: string; frequency?: string; notes?: string };
+  /** what to do next - decided by the server from the signed-in role (owner: store / resell / find a doctor, store manager: add to store) */
+  nextSteps?: ImageNextStep[];
 };
+export type ImageNextStep = { id: string; type: 'store' | 'resell' | 'add_to_store' | 'find_doctor' | string; label: string; description?: string; params?: Record<string, string> };
 
 export type VisualSearchScope = 'store' | 'resell';
 export type VisualSearchItem = {

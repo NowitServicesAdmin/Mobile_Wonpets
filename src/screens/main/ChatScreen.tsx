@@ -11,23 +11,24 @@ import { useManaged } from '../../context/ManagedContext';
 import { useAuth } from '../../context/AuthContext';
 
 const ALL_TABS: ChatKind[] = ['vet', 'collab', 'resell'];
-const topLabel: Partial<Record<ChatKind, string>> = { vet: 'Our Top Doctors', collab: 'Your Collaborators' };
-const managedTopLabel = 'Pet Owners You Help';
+const topLabel: Partial<Record<ChatKind, string>> = { vet: 'Our Top Doctors', collab: 'Collaborators & Shared Owners' };
+const doctorTopLabel = 'Pet Owners You Help';
+const doctorTabLabel: Partial<Record<ChatKind, string>> = { vet: 'Patients', collab: 'Shared pets' };
 const emptyText: Record<ChatKind, string> = {
   vet: 'No conversations yet — pick a doctor above to start one.',
   collab: 'No conversations yet — pick a collaborator above to start one.',
   resell: 'No conversations yet. Message a seller from a listing to start one.',
 };
 
-/** Conversation list (Vet / Collab / Resell). Open with params { tab?, doctorId? } to jump straight into a chat. */
+/** Conversation list (Vet / Collab / Resell). Open with params { tab?, doctorId?, ownerId? } to jump straight into a chat. */
 export default function ChatScreen({ navigation, route }: any) {
   const { contacts, conversations, messages, unreadByKind, unreadFor, startConversation, lastMessage, refresh, loading } = useChat();
-  const { isManaged } = useManaged();
+  const { hasShared } = useManaged();
   const isDoctor = useAuth().user?.role === 'doctor';
-  // in the shared view only the owner conversations make sense (no vets / resell); a doctor only talks to pet owners
-  const TABS = isDoctor ? (['vet'] as ChatKind[]) : isManaged ? (['collab'] as ChatKind[]) : ALL_TABS;
+  // a doctor talks to pet owners (patients) and, while owners share pets with them, to those owners too - no vets / resell
+  const TABS = isDoctor ? (hasShared ? (['vet', 'collab'] as ChatKind[]) : (['vet'] as ChatKind[])) : ALL_TABS;
   const [opening, setOpening] = useState(false);
-  const [tab, setTab] = useState<ChatKind>(isDoctor ? 'vet' : isManaged ? 'collab' : route.params?.tab ?? 'vet');
+  const [tab, setTab] = useState<ChatKind>(route.params?.tab && TABS.includes(route.params.tab) ? route.params.tab : 'vet');
   const [q, setQ] = useState('');
   const accent = ACCENT[tab];
 
@@ -38,6 +39,15 @@ export default function ChatScreen({ navigation, route }: any) {
     navigation.setParams({ doctorId: undefined });
     open('vet', id);
   }, [route.params?.doctorId]);
+
+  // web "Chat with owner" link (/owner/pets/shared/chat?ownerId=...): open the 'collab' conversation with that owner
+  useEffect(() => {
+    const id = route.params?.ownerId;
+    if (!id) return;
+    navigation.setParams({ ownerId: undefined });
+    setTab('collab');
+    open('collab', id);
+  }, [route.params?.ownerId]);
 
   const top = contacts.filter((c) => c.kind === tab && tab !== 'resell');
   const rows = useMemo(() => conversations
@@ -57,12 +67,12 @@ export default function ChatScreen({ navigation, route }: any) {
 
   return (
     <View className="flex-1 bg-cream">
-      {!isDoctor && <View className="flex-row gap-2 px-4 pt-3 pb-2">
+      {TABS.length > 1 && <View className="flex-row gap-2 px-4 pt-3 pb-2">
         {TABS.map((k) => {
           const on = tab === k; const count = unreadByKind[k];
           return (
             <Pressable key={k} onPress={() => setTab(k)} className={cn('flex-row items-center gap-2 px-5 py-2 rounded-full border', on ? cn(ACCENT[k].bg, 'border-transparent') : 'bg-white border-orange-100')}>
-              <Text className={cn('font-bold text-sm', on ? 'text-white' : 'text-muted')}>{ACCENT[k].label}</Text>
+              <Text className={cn('font-bold text-sm', on ? 'text-white' : 'text-muted')}>{isDoctor ? doctorTabLabel[k] : ACCENT[k].label}</Text>
               <UnreadBadge count={count} className={on ? 'bg-white/30' : ACCENT[k].bg} />
             </Pressable>
           );
@@ -71,10 +81,10 @@ export default function ChatScreen({ navigation, route }: any) {
 
       <FlatList data={rows} keyExtractor={(r) => r.c.id} contentContainerClassName="pb-8" refreshing={loading} onRefresh={refresh}
         ListHeaderComponent={
-          <View className={isDoctor ? 'pt-3' : undefined}>
-            {top.length > 0 && !isDoctor && (
+          <View className={TABS.length === 1 ? 'pt-3' : undefined}>
+            {top.length > 0 && (!isDoctor || tab === 'collab') && (
               <View className="mx-4 mt-2 mb-3 rounded-3xl border border-orange-100 bg-white/70 px-4 py-3">
-                <Text className={cn(T.h3, 'mb-3')}>{isManaged && tab === 'collab' ? managedTopLabel : topLabel[tab]}</Text>
+                <Text className={cn(T.h3, 'mb-3')}>{isDoctor && tab === 'collab' ? doctorTopLabel : topLabel[tab]}</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-5">
                   {top.map((c) => (
                     <Pressable key={c.id} onPress={() => open(c.kind, c.id)} className="items-center gap-1.5 w-[64px]">
@@ -91,7 +101,7 @@ export default function ChatScreen({ navigation, route }: any) {
             </View>
           </View>
         }
-        ListEmptyComponent={loading && !rows.length ? <ChatListSkeleton /> : <View className="pt-6"><Empty emoji="💬" title="No conversations" body={q ? 'Nothing matches your search.' : isDoctor ? 'Pet owners will appear here when they message you.' : (isManaged && tab === 'collab' ? 'No conversations yet — pick a pet owner above to start one.' : emptyText[tab])} /></View>}
+        ListEmptyComponent={loading && !rows.length ? <ChatListSkeleton /> : <View className="pt-6"><Empty emoji="💬" title="No conversations" body={q ? 'Nothing matches your search.' : isDoctor && tab === 'vet' ? 'Pet owners will appear here when they message you.' : (isDoctor && tab === 'collab' ? 'No conversations yet — pick a pet owner above to start one.' : emptyText[tab])} /></View>}
         renderItem={({ item: { c, contact, last } }) => {
           const unread = unreadFor(c.id);
           return (

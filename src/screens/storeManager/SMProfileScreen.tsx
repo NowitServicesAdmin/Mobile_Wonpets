@@ -21,6 +21,7 @@ import InviteSection from '../../components/settings/InviteSection';
 import FaqSection from '../../components/settings/FaqSection';
 import ContactSection from '../../components/settings/ContactSection';
 import LegalSection from '../../components/settings/LegalSection';
+import RegionSection from '../../components/settings/RegionSection';
 import { versionFooter } from '../../config/version';
 import { STORE_DOCUMENT_TYPES, STORE_FAQS, STORE_NOTIFICATION_KEYS } from '../../data/settings';
 import { KycStatus, kycService } from '../../services/kyc.service';
@@ -31,7 +32,7 @@ import { useStoreManager } from '../../context/StoreManagerContext';
 import { headerLocation } from '../../utils/location';
 
 type IconName = keyof typeof Ionicons.glyphMap;
-type Key = 'profile' | 'store' | 'pickup' | 'kyc' | 'subscription' | 'documents' | 'prefs' | 'invite' | 'faq' | 'support' | 'legal';
+type Key = 'profile' | 'store' | 'pickup' | 'kyc' | 'subscription' | 'documents' | 'prefs' | 'invite' | 'region' | 'faq' | 'support' | 'legal';
 
 /** Same sections, names and order as the web Settings page for a store manager. */
 const sections: Record<Key, { title: string; icon: IconName }> = {
@@ -43,6 +44,7 @@ const sections: Record<Key, { title: string; icon: IconName }> = {
   pickup: { title: 'Pickup Address', icon: 'cube-outline' },
   documents: { title: 'Documents', icon: 'document-text-outline' },
   invite: { title: 'Invite', icon: 'person-add-outline' },
+  region: { title: 'Region, time & currency', icon: 'globe-outline' },
   faq: { title: 'FAQ', icon: 'help-circle-outline' },
   support: { title: 'Contact & Support', icon: 'headset-outline' },
   legal: { title: 'Terms & Policies', icon: 'shield-checkmark-outline' },
@@ -65,6 +67,7 @@ const LIST: Item[] = [
   page('pickup', 'Where couriers collect your parcels', 'blue'),
   page('documents', 'Business licence, GST, identity', 'purple'),
   page('invite', 'Invite friends to WONPET', 'orange'),
+  page('region', 'Country, time zone and currency', 'blue'),
   page('faq', 'Quick answers', 'purple'),
   page('support', 'We are here to help', 'green'),
   page('legal', 'Terms, privacy, refund & versions', 'blue'),
@@ -144,6 +147,7 @@ export default function SMProfileScreen({ navigation, route }: any) {
       documents: <DocumentsSection types={STORE_DOCUMENT_TYPES} />,
       prefs: <NotificationsSection only={STORE_NOTIFICATION_KEYS} />,
       invite: <InviteSection />,
+      region: <RegionSection />,
       faq: <FaqSection fallback={STORE_FAQS} />,
       support: <ContactSection />,
       legal: <LegalSection />,

@@ -1,6 +1,7 @@
 import { api } from './api';
 import { absUrl, mapAppointment, mapPet, to12h } from './mappers';
 import type { Appointment, Pet } from '../data/mock';
+import { accessWindow, canShared, completeRequest, nameOf, sharedRangeItems } from '../utils/sharedAccess';
 
 /**
  * "Shared with me" data - the mobile twin of the web's collaboratorOverviewService.
@@ -26,10 +27,14 @@ export type ManagedAccount = {
   ownerEmail?: string;
   ownerAddress?: string;
   petIds: string[];
+  /** what the owner allows (see utils/sharedAccess); undefined = the server did not say */
+  permissions?: string[];
   startDate: string;
   endDate: string;
+  /** when the collaborator accepted; the shared calendar starts here if the owner set no start date */
+  respondedAt?: string;
 };
-export type SharedPet = Pet & { ownerId: string; ownerName: string; ownerPhone?: string; ownerEmail?: string; ownerAddress?: string };
+export type SharedPet = Pet & { ownerId: string; ownerName: string; ownerPhone?: string; ownerEmail?: string; ownerAddress?: string; permissions?: string[] };
 export type SharedAppointment = Appointment & { ownerId: string; ownerName: string };
 export type ManagedTask = {
   key: string;
@@ -47,6 +52,11 @@ export type ManagedTask = {
   prescriptionId?: string;
   medicineIndex?: number;
   apptStatus?: string;
+};
+/** One /schedules/range entry of a shared pet (key is unique per owner, description starts with "Shared by NAME"). */
+export type SharedRangeItem = {
+  key: string; itemType: string; id?: string; petId: string; date: string; time?: string; title: string; description?: string; status: string;
+  ownerId: string; ownerName: string; templateId?: string; taskId?: string; prescriptionId?: string; medicineIndex?: number; [extra: string]: unknown;
 };
 export type SharedVaccination = { id: string; name: string; givenOn: string; nextDue: string; vet?: string };
 export type SharedNote = { id: string; text: string; authorName: string; mine: boolean; shared: boolean; createdAt: string };
@@ -69,8 +79,10 @@ const mapAccount = (c: any): ManagedAccount => ({
   ownerEmail: c.owner?.email || undefined,
   ownerAddress: typeof c.owner?.address === 'string' ? c.owner.address : undefined,
   petIds: (c.pets || []).map(idOf),
+  permissions: Array.isArray(c.permissions) ? c.permissions.map(String) : undefined,
   startDate: day(c.startDate),
   endDate: day(c.endDate),
+  respondedAt: day(c.respondedAt) || undefined,
 });
 
 export const managedService = {
@@ -85,7 +97,7 @@ export const managedService = {
 
   async pets(accounts: ManagedAccount[]): Promise<SharedPet[]> {
     const lists = await Promise.all(
-      accounts.map(async (a) => {
+      accounts.filter((a) => canShared(a.permissions, 'view_pet_details')).map(async (a) => {
         try {
           const { data } = await api.get('/pets', withOwner(a.ownerId));
           return (data.pets || []).map((p: any) => ({
@@ -95,6 +107,7 @@ export const managedService = {
             ownerPhone: a.ownerPhone,
             ownerEmail: a.ownerEmail,
             ownerAddress: a.ownerAddress,
+            permissions: a.permissions,
           }));
         } catch {
           return [];
@@ -106,7 +119,7 @@ export const managedService = {
 
   async todaySchedule(accounts: ManagedAccount[]): Promise<ManagedTask[]> {
     const lists = await Promise.all(
-      accounts.map(async (a) => {
+      accounts.filter((a) => canShared(a.permissions, 'view_pet_details')).map(async (a) => {
         try {
           const { data } = await api.get('/schedules/today', withOwner(a.ownerId));
           return (data.schedules || []).map((s: any): ManagedTask => {
@@ -142,6 +155,28 @@ export const managedService = {
     return lists.flat();
   },
 
+  /** Calendar items (appointments, care, tasks, medicine, vaccinations) of the shared pets for a span of days - web getSharedRange. */
+  async range(accounts: ManagedAccount[], from: string, to: string, petId?: string): Promise<SharedRangeItem[]> {
+    const lists = await Promise.all(
+      accounts.filter((a) => canShared(a.permissions, 'view_pet_details')).map(async (a) => {
+        try {
+          const { data } = await api.get('/schedules/range', { params: { from, to, ...(petId ? { petId } : {}) }, ...withOwner(a.ownerId) });
+          return sharedRangeItems<any>(data.items || [], { id: a.ownerId, name: a.ownerName }, accessWindow(a)).map((i): SharedRangeItem => ({ ...i, ownerName: a.ownerName }));
+        } catch {
+          return [] as SharedRangeItem[];
+        }
+      }),
+    );
+    return lists.flat();
+  },
+
+  /** Ticks one calendar item of a shared pet off on the owner's behalf - web setSharedItemDone. */
+  async completeRangeItem(item: SharedRangeItem) {
+    const req = completeRequest(item, true);
+    if (!req) throw new Error("This item can't be completed from the calendar.");
+    return api.put(req.path, req.body, withOwner(item.ownerId));
+  },
+
   /** Marks a task / dose as done on the owner's behalf (the only write a collaborator can make on schedules). */
   async completeTask(t: ManagedTask) {
     const h = withOwner(t.ownerId);
@@ -153,7 +188,7 @@ export const managedService = {
 
   async appointments(accounts: ManagedAccount[]): Promise<SharedAppointment[]> {
     const lists = await Promise.all(
-      accounts.map(async (a) => {
+      accounts.filter((a) => canShared(a.permissions, 'view_appointments')).map(async (a) => {
         try {
           const { data } = await api.get('/appointments', withOwner(a.ownerId));
           return (data.appointments || []).map((x: any) => ({ ...mapAppointment(x), ownerId: a.ownerId, ownerName: a.ownerName }));
@@ -172,7 +207,7 @@ export const managedService = {
       name: v.vaccineName || 'Vaccine',
       givenOn: day(v.vaccinationDate),
       nextDue: day(v.nextDueDate),
-      vet: v.veterinarian || undefined,
+      vet: nameOf(v.veterinarian), // populated { _id, name } on new records, a plain string on old ones
     }));
   },
 
@@ -194,7 +229,13 @@ export const managedService = {
     await api.delete(`/pet-notes/${noteId}`, withOwner(ownerId));
   },
 
-  /** The latest prescription and next visit come back with the pet detail. */
+  /** Reports a shared pet missing / found on the owner's behalf (same call as the web hero button). */
+  async toggleMissing(petId: string, ownerId: string): Promise<{ isMissing: boolean; missingSince?: string }> {
+    const { data } = await api.put(`/pets/${petId}/missing`, {}, withOwner(ownerId));
+    return { isMissing: !!data.isMissing, missingSince: data.missingSince || undefined };
+  },
+
+  /** The latest prescription and next visit come back with the pet detail (the server leaves the prescription out without view_prescriptions). */
   async petDetail(petId: string, ownerId: string): Promise<{ prescription: SharedPrescription | null; nextVisit: string | null; healthBadge?: string }> {
     const { data } = await api.get(`/pets/${petId}`, withOwner(ownerId));
     const p = data.pet?.latestPrescription;

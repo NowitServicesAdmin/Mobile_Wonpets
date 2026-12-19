@@ -37,6 +37,7 @@ export type Listing = {
   condition: Condition; price: number; originalPrice?: number; quantity: number; location: string; description: string;
   emoji: string; photos: string[]; sellerId: string; status: 'Available' | 'Sold' | 'Reserved'; isActive: boolean; isFeatured: boolean;
   views: number; favouritesCount: number; createdAt: string;
+  latitude?: number; longitude?: number;
   /** Km from the buyer - only set when the list was fetched with the buyer's location. */
   distanceKm?: number;
   /** Set by the API mapper. `sellerId` is "me" for your own listings; `sellerUserId` is always the real user id. */
@@ -46,4 +47,29 @@ export type Seller = { id?: string; name: string; emoji: string; image?: string;
 export const timeAgo = (iso: string) => {
   const h = Math.floor((Date.now() - new Date(iso).getTime()) / 3600000);
   return h < 1 ? 'Just now' : h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
+};
+
+/** Same labels as web: anything not sold or switched off reads as Available. */
+export const displayStatus = (l: Pick<Listing, 'status' | 'isActive'>) => (l.status === 'Sold' ? 'Sold' : l.isActive === false ? 'Inactive' : 'Available');
+
+/** Quick offer chips (5/10/20% off the asking price), as on web. */
+export const offerChips = (price: number) => [5, 10, 20].map((pct) => ({ pct, value: Math.round(price * (1 - pct / 100)) }));
+
+/** An offer is valid when it is a positive number. */
+export const isValidOffer = (text: string) => { const n = Number(text); return text.trim() !== '' && Number.isFinite(n) && n > 0; };
+
+/** Pre-filled chat message for an offer (same wording as web). */
+export const offerMessage = (title: string, amountLabel: string) => `Hi, I'm interested in "${title}". Would you accept ${amountLabel}?`;
+
+const PLUS_CODE = /\b[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}\b,?\s*/g;
+
+/** One readable clinic address: name, address, city - pincode, without Google plus codes (web clinicToDestination). */
+export const clinicAddressLine = (c?: { clinicName?: string; address?: string; city?: string; pincode?: string | number } | null) =>
+  !c ? '' : [c.clinicName, c.address, c.city, c.pincode].filter(Boolean).join(', ').replace(PLUS_CODE, '').replace(/\s{2,}/g, ' ').replace(/,\s*,/g, ',').trim().replace(/,$/, '');
+
+/** Google Maps search link: coordinates when the listing has them, else its location text; '' when neither. */
+export const mapsUrl = (l: Pick<Listing, 'latitude' | 'longitude' | 'location'>) => {
+  const hasCoords = l.latitude != null && l.longitude != null && Number.isFinite(Number(l.latitude)) && Number.isFinite(Number(l.longitude));
+  const q = hasCoords ? `${l.latitude},${l.longitude}` : l.location ? encodeURIComponent(l.location) : '';
+  return q ? `https://www.google.com/maps/search/?api=1&query=${q}` : '';
 };

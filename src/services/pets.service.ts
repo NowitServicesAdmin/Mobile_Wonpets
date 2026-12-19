@@ -1,6 +1,7 @@
 import { api, fileFromUri } from './api';
 import { mapPet, to24h } from './mappers';
 import type { Pet } from '../data/mock';
+import { completeRequest } from '../utils/sharedAccess';
 
 export type PetInput = {
   name: string;
@@ -75,10 +76,47 @@ export type RawSchedule = {
   medicineIndex?: number;
 };
 
+/** One GET /schedules/range entry: appointment, care, daily task, own task, medicine, one-time schedule or vaccination for one day. */
+export type CalendarItem = {
+  key: string;
+  itemType: string;
+  id?: string;
+  petId: string;
+  pet?: { _id: string; name: string; image?: string; animalType?: string };
+  date: string; // YYYY-MM-DD
+  time?: string; // HH:mm
+  timeLabel?: string;
+  title: string;
+  description?: string;
+  status: string; // "completed" | "upcoming"
+  repeat?: string;
+  careType?: string;
+  category?: string;
+  appointmentStatus?: string;
+  templateId?: string;
+  taskId?: string;
+  prescriptionId?: string;
+  medicineIndex?: number;
+  /** set on a shared pet's item (see managedService.range) */
+  ownerId?: string;
+  ownerName?: string;
+};
+
 export const scheduleService = {
   async today(): Promise<RawSchedule[]> {
     const { data } = await api.get('/schedules/today');
     return data.schedules || [];
+  },
+  /** Everything my calendar shows for a span of days (max 62) - web getScheduleRange. Repeats are expanded by the server. */
+  async range(from: string, to: string, petId?: string): Promise<CalendarItem[]> {
+    const { data } = await api.get('/schedules/range', { params: { from, to, ...(petId ? { petId } : {}) } });
+    return data.items || [];
+  },
+  /** Ticks one of my own calendar items off for its day (one-way) - web setCalendarItemDone(item, true). */
+  async completeRangeItem(item: CalendarItem) {
+    const req = completeRequest({ ...item, petId: String(item.petId) });
+    if (!req) throw new Error("This item can't be completed from the calendar.");
+    return req.method === 'patch' ? api.patch(req.path, req.body) : api.put(req.path, req.body);
   },
   async createOneOff(p: { petId: string; title: string; description: string; date: string; time: string }) {
     await api.post('/schedules', { ...p, time: to24h(p.time) });
@@ -120,5 +158,46 @@ export const scheduleService = {
   },
   async setDailyEnabled(templateId: string, petId: string, enabled: boolean) {
     await api.put(`/owner-tasks/daily-tasks/${templateId}/preference`, { petId, enabled });
+  },
+};
+
+/* ------------------------------ care activities ------------------------------ */
+/** One activity of the web Care page (GET /care). Repeating ones carry the days they were ticked off in completedDates. */
+export type CareActivity = {
+  id: string; careId?: string; petId: string; type: string; name: string; date: string; time: string;
+  repeat: string; repeatUntil?: string | null; daysOfWeek: number[]; reminderMinutes: number | null; notes: string; status: string;
+};
+const mapCare = (a: any): CareActivity => ({
+  id: String(a._id),
+  careId: a.careId,
+  petId: String(a.petId?._id ?? a.petId ?? ''),
+  type: a.type || 'other',
+  name: a.name || '',
+  date: String(a.date || '').slice(0, 10),
+  time: a.time || '',
+  repeat: a.repeat || 'none',
+  repeatUntil: a.repeatUntil || null,
+  daysOfWeek: Array.isArray(a.daysOfWeek) ? a.daysOfWeek.map(Number) : [],
+  reminderMinutes: a.reminderMinutes ?? null,
+  notes: a.notes || '',
+  status: a.status || (a.completed ? 'completed' : 'pending'),
+});
+
+export const careService = {
+  async list(): Promise<CareActivity[]> {
+    const { data } = await api.get('/care');
+    return (data.activities || []).map(mapCare);
+  },
+  /** `ownerId` only when a doctor adds a task to a pet an owner shared with them (x-managed-owner). */
+  async create(payload: Record<string, unknown>, ownerId?: string): Promise<CareActivity> {
+    const { data } = await api.post('/care', payload, ownerId ? { headers: { 'x-managed-owner': ownerId } } : undefined);
+    return mapCare(data.activity || data.care || data);
+  },
+  async update(id: string, payload: Record<string, unknown>): Promise<CareActivity> {
+    const { data } = await api.put(`/care/${id}`, payload);
+    return mapCare(data.activity || data.care || data);
+  },
+  async remove(id: string) {
+    await api.delete(`/care/${id}`);
   },
 };

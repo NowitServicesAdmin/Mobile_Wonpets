@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { LayoutChangeEvent, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Stop } from 'react-native-svg';
+import { inr } from '../../utils/orders';
 
 export type TrendPoint = { label: string; fullLabel: string; value: number };
 
@@ -83,7 +84,7 @@ export function TrendChart({ data, money, height = 150 }: { data: TrendPoint[]; 
       <View className="h-7 justify-center">
         {shown ? (
           <View className="self-start flex-row items-center gap-1.5 rounded-lg bg-orange-50 px-2.5 py-1">
-            <Text className="text-[13px] font-bold text-slate-800">{money ? `₹${shown.value.toLocaleString('en-IN')}` : `${shown.value} appointment${shown.value === 1 ? '' : 's'}`}</Text>
+            <Text className="text-[13px] font-bold text-slate-800">{money ? inr(shown.value) : `${shown.value} appointment${shown.value === 1 ? '' : 's'}`}</Text>
             <Text className="text-[11px] text-slate-500">· {shown.fullLabel}</Text>
           </View>
         ) : <Text className="text-[11px] text-slate-400">Tap the chart to see a day</Text>}

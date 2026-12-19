@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme';
 import { Button, T, cn } from '../../components/ui';
 import { useCart } from '../../context/CartContext';
+import { useAuth } from '../../context/AuthContext';
 import { fmtDateTime } from '../../utils/orders';
 
 const steps = [
@@ -16,6 +17,8 @@ const steps = [
 export default function OrderSuccessScreen({ route, navigation }: any) {
   const insets = useSafeAreaInsets();
   const { orders } = useCart();
+  // doctors reach the store from their own stack (no owner 'Main' tabs)
+  const home = useAuth().user?.role === 'doctor' ? 'DoctorMain' : 'Main';
   const order = orders.find((o) => o.id === route.params?.orderId);
 
   return (
@@ -46,9 +49,9 @@ export default function OrderSuccessScreen({ route, navigation }: any) {
         </View>
 
         <View className="self-stretch gap-2.5 mt-1">
-          {!!order && <Button title="Track my order" onPress={() => navigation.reset({ index: 1, routes: [{ name: 'Main' }, { name: 'OrderDetail', params: { id: order.id } }] })} />}
-          <Button variant="outline" title="View all orders" onPress={() => navigation.reset({ index: 1, routes: [{ name: 'Main' }, { name: 'Orders' }] })} />
-          <Button variant="neutral" title="Continue shopping" onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Main', params: { screen: 'Store' } }] })} />
+          {!!order && <Button title="Track my order" onPress={() => navigation.reset({ index: 1, routes: [{ name: home }, { name: 'OrderDetail', params: { id: order.id } }] })} />}
+          <Button variant="outline" title="View all orders" onPress={() => navigation.reset({ index: 1, routes: [{ name: home }, { name: 'Orders' }] })} />
+          <Button variant="neutral" title="Continue shopping" onPress={() => navigation.reset({ index: home === 'Main' ? 0 : 1, routes: home === 'Main' ? [{ name: 'Main', params: { screen: 'Store' } }] : [{ name: home }, { name: 'Store' }] })} />
         </View>
       </View>
     </ScrollView>

@@ -12,7 +12,7 @@ import { toast } from "../../components/WonPetsAlert";
 import { animalTypes, breedsByType, speciesEmoji } from "../../data/animals";
 import { petsService } from "../../services/pets.service";
 import { usePets } from "../../context/PetsContext";
-import { formatAgeFromDob, getPetAgeLabel, todayInputValue } from "../../utils/petAge";
+import { formatAgeFromDob, getPetAgeLabel, petFormError, todayInputValue } from "../../utils/petAge";
 import useFormDirty from "../../hooks/useFormDirty";
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -60,7 +60,9 @@ export default function AddPetScreen({ navigation, route }: any) {
   const [customBreeds, setCustomBreeds] = useState<Record<string, string[]>>({});
   // Add: every required field filled. Edit: filled AND something changed.
   const dirty = useFormDirty({ name, dob, gender, animalType, breed, weight, image }, editing?.id ?? "new");
-  const filled = !!name.trim() && !!dob && !!gender && !!animalType && !!breed && Number(weight) > 0;
+  // DOB is optional only when editing an older pet that was saved without one (web EditPetDrawer)
+  const dobRequired = !editing || !!editing.dob;
+  const filled = !petFormError({ name, dob, gender, animalType, breed, weight }, dobRequired);
   const canSave = filled && (!editing || dirty);
 
   useEffect(() => {
@@ -98,7 +100,7 @@ export default function AddPetScreen({ navigation, route }: any) {
 
   const err = {
     name: tried && !name.trim() ? "Please enter your pet's name." : "",
-    dob: tried && !dob ? "Please enter a valid date of birth." : "",
+    dob: tried && dobRequired && !dob ? "Please enter a valid date of birth." : "",
     gender: tried && !gender ? "Please choose a gender." : "",
     animal: tried && !animalType ? "Please choose an animal." : "",
     breed: tried && animalType && !breed ? "Please choose a breed." : "",
@@ -107,10 +109,9 @@ export default function AddPetScreen({ navigation, route }: any) {
 
   const save = () => {
     setTried(true);
-    if (!name.trim() || !dob || !gender || !animalType || !breed || !weight) { toast.error("Please fill all required fields."); return; }
-    if (dob > todayInputValue()) { toast.error("Date of birth can't be in the future."); return; }
+    const problem = petFormError({ name, dob, gender, animalType, breed, weight }, dobRequired);
+    if (problem) { toast.error(problem); return; }
     const w = Number(weight);
-    if (!w || w <= 0) { toast.error("Enter a valid weight."); return; }
     if (saving) return;
     setSaving(true);
     // only upload the photo when a new one was picked (a remote url means it is unchanged)
@@ -163,7 +164,7 @@ export default function AddPetScreen({ navigation, route }: any) {
               />
             </Labeled>
             <View>
-              <Text className="font-bold text-ink mb-1.5">Date of Birth <Text className="text-red">*</Text></Text>
+              <Text className="font-bold text-ink mb-1.5">Date of Birth {dobRequired ? <Text className="text-red">*</Text> : <Text className="text-muted font-normal">(optional)</Text>}</Text>
               <DateFields value={dob} onChange={setDob} max={todayInputValue()} />
               {!!dob && !!formatAgeFromDob(dob) && (
                 <View className="self-start flex-row items-center gap-1.5 mt-2 bg-primary-soft rounded-full px-3 py-1">

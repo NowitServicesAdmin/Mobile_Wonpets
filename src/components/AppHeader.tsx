@@ -11,9 +11,8 @@ import { useLiveLocation } from '../context/LocationContext';
 import { useSettings } from '../context/SettingsContext';
 import { TextSkeleton } from './Skeletons';
 import TopBar from './common/TopBar';
-import { useAccountSwitch } from './common/useAccountSwitch';
 
-/** Owner top bar - the shared TopBar (same layout as the doctor and shared headers): profile (or the account switch when pets are shared with you), greeting + location, search, chat and notifications. */
+/** Owner top bar - the shared TopBar (same layout as the doctor and shared headers): profile, greeting + location, search, chat and notifications. */
 export default function AppHeader() {
   const nav = useNavigation<any>();
   const { user } = useAuth();
@@ -23,7 +22,6 @@ export default function AppHeader() {
   const { unread } = useLiveSync();
   const chatUnread = Object.values(unreadByKind ?? {}).reduce((a, b) => a + (b || 0), 0);
 
-  const { avatarProps, sheet } = useAccountSwitch(() => nav.navigate('Settings'), 'Open settings');
   const firstName = (user?.name ?? 'Customer').trim().split(' ')[0];
   // where the user is right now (area, city); if location access is off, fall back to the address saved in Settings
   const saved = headerLocation(info, user?.location);
@@ -34,7 +32,8 @@ export default function AppHeader() {
     <>
     <TopBar
       image={user?.profileImage}
-      {...avatarProps}
+      onAvatarPress={() => nav.navigate('Settings')}
+      avatarLabel="Open settings"
       title={`Hello, ${firstName} 👋`}
       // location is display-only (not tappable)
       subtitle={
@@ -51,7 +50,6 @@ export default function AppHeader() {
         { icon: 'notifications-outline', label: 'Notifications', onPress: () => nav.navigate('Notifications'), badge: unread },
       ]}
     />
-    {sheet}
     </>
   );
 }

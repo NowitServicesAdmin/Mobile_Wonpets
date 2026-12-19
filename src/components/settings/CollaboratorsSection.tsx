@@ -116,7 +116,7 @@ export default function CollaboratorsSection() {
   const [sheet, setSheet] = useState<{ open: boolean; editing: Collaborator | null }>({ open: false, editing: null });
 
   const revoke = async (c: Collaborator) => {
-    const r = await WonPetsAlert.delete('Revoke access?', `Revoke ${c.name}'s access to your pets?`, { confirmText: 'Revoke' });
+    const r = await WonPetsAlert.delete('Revoke access?', `Revoke ${c.name}'s access to your pets?`, { confirmText: 'Yes, revoke' });
     if (!r.isConfirmed) return;
     try { await revokeCollaborator(c.id); toast.success('Access revoked'); } catch (e) { toast.error(errorMessage(e)); }
   };
@@ -132,10 +132,14 @@ export default function CollaboratorsSection() {
             <View className="flex-row items-center gap-3"><Avatar image={c.photo} emoji={c.emoji} size={44} /><View className="flex-1"><Text className={T.h3}>{c.name}</Text><Text className={T.small}>{c.contact}</Text></View><Chip label={st[0].toUpperCase() + st.slice(1)} tone={tone[st]} /></View>
             <PetChips pets={c.pets.map((sp) => { const mine = pets.find((x) => x.id === sp.id); return mine ? { id: mine.id, name: mine.name, emoji: mine.emoji, image: mine.image } : sp; })} />
             <View className="flex-row items-center gap-1.5"><Ionicons name="calendar-outline" size={13} color={colors.muted} /><Text className={T.small}>{formatIsoDate(c.startDate)} – {formatIsoDate(c.endDate)}</Text></View>
+            {/* same hints as the web list */}
+            {manageable && <Text className={T.small}>{st === 'pending' ? "Update or remove this collaborator's access." : 'Pets and dates are locked in - you can still remove access.'}</Text>}
+            {st === 'revoked' && <Text className={T.small}>This collaborator no longer has access to your pet information.</Text>}
+            {st === 'expired' && <Text className={T.small}>{"This collaborator's access period has ended."}</Text>}
             {manageable && (
               <View className="flex-row gap-2.5">
                 {st === 'pending' && <Button className="flex-1 py-2.5" variant="outline" title="Edit access" onPress={() => setSheet({ open: true, editing: c })} />}
-                <Button className="flex-1 py-2.5" variant="neutral" title={st === 'pending' ? 'Cancel invite' : 'Revoke'} onPress={() => revoke(c)} />
+                <Button className="flex-1 py-2.5" variant="neutral" title="Revoke" onPress={() => revoke(c)} />
               </View>
             )}
           </View>

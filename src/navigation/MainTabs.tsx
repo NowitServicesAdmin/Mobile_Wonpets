@@ -18,11 +18,9 @@ const icons: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionico
   Appointments: ['calendar-outline', 'calendar'],
   Store: ['bag-handle-outline', 'bag-handle'],
   Settings: ['person-outline', 'person'], // the Settings screen is the Profile tab (route name unchanged)
-  SharedHome: ['home-outline', 'home'],
-  SharedPets: ['paw-outline', 'paw'],
   DoctorHome: ['home-outline', 'home'],
   DoctorSchedule: ['calendar-outline', 'calendar'],
-  DoctorPatients: ['paw-outline', 'paw'],
+  DoctorStore: ['bag-handle-outline', 'bag-handle'],
   DoctorProfile: ['person-outline', 'person'],
   SMHome: ['home-outline', 'home'],
   SMManage: ['grid-outline', 'grid'],

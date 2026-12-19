@@ -9,6 +9,7 @@ import { AGE_OPTIONS, BREED_SUGGESTIONS, CATEGORY_EMOJI, CONDITIONS, Condition, 
 import { useResell } from '../../context/ResellContext';
 import { inr } from '../../utils/orders';
 import useFormDirty from '../../hooks/useFormDirty';
+import LocationPicker from '../../components/settings/LocationPicker';
 
 const STEPS = [
   { label: 'Details', title: 'Tell us about it', sub: 'Basic information buyers will see first.', icon: 'document-text' },
@@ -38,6 +39,8 @@ export default function CreateListingScreen({ route, navigation }: any) {
   const [brand, setBrand] = useState(editing?.brand ?? '');
   const [description, setDescription] = useState(editing?.description ?? '');
   const [location, setLocation] = useState(editing?.location ?? '');
+  // pickup point from the location search (web: "Please select the pickup location from the search")
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(editing?.latitude != null && editing?.longitude != null ? { lat: Number(editing.latitude), lng: Number(editing.longitude) } : null);
   const [photos, setPhotos] = useState<string[]>(editing?.photos ?? []);
   const [price, setPrice] = useState(editing ? String(editing.price) : '');
   const [original, setOriginal] = useState(editing?.originalPrice ? String(editing.originalPrice) : '');
@@ -64,7 +67,7 @@ export default function CreateListingScreen({ route, navigation }: any) {
       if (!category) return toast.error(type === 'Pet' ? 'Please select a pet type.' : 'Please select a category.'), false;
       if (category === 'Others' && !custom.trim()) return toast.error('Please name the custom category.'), false;
       if (!description.trim()) return toast.error('Please add a description.'), false;
-      if (!location.trim()) return toast.error('Please add a location.'), false;
+      if (!location.trim() || (!coords && !editing)) return toast.error('Please select the pickup location from the search.'), false;
     }
     if (s === 2 && photos.length === 0) return toast.error('Please add at least one photo.'), false;
     if (s === 3) {
@@ -82,7 +85,7 @@ export default function CreateListingScreen({ route, navigation }: any) {
       listingType: type, title: title.trim(), category, customCategory: category === 'Others' ? custom.trim() : '',
       breed: type === 'Pet' ? breed.trim() : '', age: type === 'Pet' ? age : '', gender: type === 'Pet' ? gender : '',
       brand: type === 'Product' ? brand.trim() : '', condition, price: Number(price), originalPrice: original ? Number(original) : 0,
-      quantity: type === 'Product' ? quantity : 1, location: location.trim(), description: description.trim(), isFeatured: featured, photos,
+      quantity: type === 'Product' ? quantity : 1, location: location.trim(), ...(coords ? { latitude: coords.lat, longitude: coords.lng } : {}), description: description.trim(), isFeatured: featured, photos,
     };
     if (editing) {
       const ok = await updateListing(editing.id, data);
@@ -159,7 +162,8 @@ export default function CreateListingScreen({ route, navigation }: any) {
 
             <Panel>
               <Field label="Description *" value={description} onChangeText={setDescription} placeholder="Health, behaviour, what's included, why you're selling…" multiline numberOfLines={4} />
-              <Field label="Location *" value={location} onChangeText={setLocation} placeholder="Area, city" />
+              <LocationPicker label="Pickup location *" placeholder="Search area, city…" value={location}
+                onChange={(place) => { setLocation(place?.address ?? ''); setCoords(place ? { lat: place.latitude, lng: place.longitude } : null); }} />
             </Panel>
           </>
         )}
@@ -228,7 +232,7 @@ export default function CreateListingScreen({ route, navigation }: any) {
                     <View className="self-start bg-primary-soft rounded-full px-2 py-[2px]"><Text className="text-primary-dark text-[10px] font-extrabold">{(category === 'Others' && custom ? custom : category || 'Category').toUpperCase()}</Text></View>
                     <Text className={T.h3} numberOfLines={2}>{title || 'Your title'}</Text>
                   </View>
-                  <Text className="text-xl font-black text-ink">{price ? inr(Number(price)) : '₹0'}</Text>
+                  <Text className="text-xl font-black text-ink">{inr(Number(price) || 0)}</Text>
                 </View>
               </View>
               <View className="flex-row bg-cream rounded-xl py-2.5">

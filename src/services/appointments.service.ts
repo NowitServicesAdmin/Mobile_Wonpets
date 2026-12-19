@@ -3,7 +3,10 @@ import { mapAppointment, mapDoctor } from './mappers';
 import type { Appointment, Doctor } from '../data/mock';
 
 export type Slot = { time: string; available: boolean; booked: boolean; isBreak: boolean };
-export type SlotsResult = { slots: Slot[]; message?: string; isHoliday?: boolean; fee?: number };
+export type SlotsResult = { slots: Slot[]; message?: string; isHoliday?: boolean; fee?: number; serviceCharge?: number };
+/** "Book with AI": the earliest open slots of one doctor (POST /appointments/recommend-slots). Times are HH:mm. */
+export type SlotRecommendation = { doctorId: string; slots: { date: string; time: string }[]; consultationFee: number; totalAmount: number };
+export type TimePref = 'any' | 'morning' | 'afternoon' | 'evening';
 
 export type BookingInput = {
   petId: string;
@@ -46,7 +49,24 @@ export const appointmentsService = {
 
   async slots(doctorId: string, date: string): Promise<SlotsResult> {
     const { data } = await api.get(`/appointments/doctor/${doctorId}/slots`, { params: { date } });
-    return { slots: data.slots || [], message: data.message, isHoliday: data.isHoliday, fee: data.fee };
+    return { slots: data.slots || [], message: data.message, isHoliday: data.isHoliday, fee: data.fee, serviceCharge: typeof data.serviceCharge === 'number' ? data.serviceCharge : undefined };
+  },
+
+  /** Earliest open slots across the nearest eligible doctors (next 7 days, or one day when `date` is set) - web runAISearch. */
+  async recommendSlots(p: { doctorIds: string[]; mode: string; timePref: TimePref; date?: string }): Promise<{ serviceCharge?: number; recommendations: SlotRecommendation[] }> {
+    const { data } = await api.post('/appointments/recommend-slots', {
+      doctorIds: p.doctorIds,
+      appointmentType: p.mode === 'Emergency' ? 'Clinic Visit' : p.mode,
+      timePref: p.timePref,
+      date: p.date || undefined,
+      days: 7,
+      slotsPerDoctor: p.date ? 6 : 3,
+      maxDoctors: 3,
+    });
+    return {
+      serviceCharge: typeof data.serviceCharge === 'number' ? data.serviceCharge : undefined,
+      recommendations: (data.recommendations || []).map((r: any) => ({ doctorId: String(r.doctorId), slots: r.slots || [], consultationFee: Number(r.consultationFee) || 0, totalAmount: Number(r.totalAmount) || 0 })),
+    };
   },
 
   /** Step 1 of booking: validates everything and creates the Razorpay order. */

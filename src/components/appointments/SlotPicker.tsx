@@ -20,6 +20,8 @@ type Props = {
   day: string; slot: string | null; onDay: (key: string) => void; onSlot: (s: string | null) => void;
   /** Doctor whose real availability is loaded from the API. The selected slot is "HH:mm" (24h). */
   doctorId?: string;
+  /** the fee and service charge the server sent with the slots (shown in the booking summary) */
+  onQuote?: (q: { fee?: number; serviceCharge?: number }) => void;
 };
 
 const PARTS: { label: string; icon: React.ComponentProps<typeof Ionicons>['name']; test: (h: number) => boolean }[] = [
@@ -29,7 +31,7 @@ const PARTS: { label: string; icon: React.ComponentProps<typeof Ionicons>['name'
 ];
 
 /** Scrollable date strip + time slots grouped into morning / afternoon / evening. Booked slots, breaks and past times come back disabled from the server. */
-export default function SlotPicker({ day, slot, onDay, onSlot, doctorId }: Props) {
+export default function SlotPicker({ day, slot, onDay, onSlot, doctorId, onQuote }: Props) {
   const [slots, setSlots] = useState<Slot[]>([]);
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(false);
@@ -40,7 +42,7 @@ export default function SlotPicker({ day, slot, onDay, onSlot, doctorId }: Props
     let live = true;
     setLoading(true); setNote('');
     appointmentsService.slots(doctorId, day).then(
-      (r) => { if (!live) return; setSlots(r.slots.filter((x) => !x.isBreak)); setNote(r.slots.length ? '' : r.message || 'No slots available on this day'); },
+      (r) => { if (!live) return; onQuote?.({ fee: r.fee, serviceCharge: r.serviceCharge }); setSlots(r.slots.filter((x) => !x.isBreak)); setNote(r.slots.length ? '' : r.message || 'No slots available on this day'); },
       (e) => { if (live) { setSlots([]); setNote(e.message); } },
     ).finally(() => live && setLoading(false));
     return () => { live = false; };

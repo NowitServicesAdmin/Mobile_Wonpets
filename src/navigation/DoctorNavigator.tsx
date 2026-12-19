@@ -1,187 +1,41 @@
-import React from "react";
-import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { colors } from "../theme";
-import DoctorTabs from "./DoctorTabs";
-import SharedTabs from "./SharedTabs";
-import { useManaged } from "../context/ManagedContext";
-import DoctorAppointmentScreen from "../screens/doctor/DoctorAppointmentScreen";
-import PrescriptionFormScreen from "../screens/doctor/PrescriptionFormScreen";
-import PrescriptionViewScreen from "../screens/doctor/PrescriptionViewScreen";
-import MedicalRecordFormScreen from "../screens/doctor/MedicalRecordFormScreen";
-import PatientDetailScreen from "../screens/doctor/PatientDetailScreen";
-import FollowUpsScreen from "../screens/doctor/FollowUpsScreen";
-import PrescriptionsScreen from "../screens/doctor/PrescriptionsScreen";
-import MedicalRecordsScreen from "../screens/doctor/MedicalRecordsScreen";
-import EarningsScreen from "../screens/doctor/EarningsScreen";
-import AvailabilityScreen from "../screens/doctor/AvailabilityScreen";
-import DoctorLanguageScreen from "../screens/doctor/DoctorLanguageScreen";
-// shared with the owner app
-import NotificationsScreen from "../screens/main/NotificationsScreen";
-import ChatScreen from "../screens/main/ChatScreen";
-import ChatThreadScreen from "../screens/main/ChatThreadScreen";
-import SearchScreen from "../screens/main/SearchScreen";
-import AssistantScreen from "../screens/main/AssistantScreen";
-import LegalScreen from "../screens/legal/LegalScreen";
-import VideoCallScreen from "../screens/main/VideoCallScreen";
-import DoctorPrescriptionsScreen from '../screens/doctor/DoctorPrescriptionsScreen';
+import React from 'react';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { TabBar } from './MainTabs';
+import DoctorHeader from '../components/doctor/DoctorHeader';
+import { useDoctor } from '../context/DoctorContext';
+import { useCart } from '../context/CartContext';
+import { doctorService } from '../services/doctor.service';
+import DoctorHomeScreen from '../screens/doctor/DoctorHomeScreen';
+import DoctorScheduleScreen from '../screens/doctor/DoctorScheduleScreen';
+import StoreScreen from '../screens/main/StoreScreen';
+import DoctorProfileScreen from '../screens/doctor/DoctorProfileScreen';
 
+const Tab = createBottomTabNavigator();
 
-const Stack = createNativeStackNavigator();
-const theme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    background: colors.bg,
-    primary: colors.primary,
-  },
-};
-const page = (title: string) => ({
-  headerShown: true,
-  title,
-  headerTintColor: colors.text,
-});
-
-/** Everything a signed-in doctor can open. Chat and Notifications are the very same screens the owner uses. */
-export default function DoctorNavigator() {
-  const { isManaged } = useManaged();
+/** The doctor's four tabs, in the same floating pill tab bar as the owner app. */
+export default function DoctorTabs() {
+  const { pendingBadge } = useBadges();
+  const { cartCount } = useCart();
   return (
-    <NavigationContainer theme={theme}>
-      <Stack.Navigator
-        screenOptions={{
-          headerShown: false,
-          headerStyle: { backgroundColor: colors.bg },
-          headerShadowVisible: false,
-          headerTitleStyle: {
-            fontWeight: "800",
-            fontSize: 18,
-            color: colors.text,
-          },
-        }}
-      >
-        {isManaged ? (
-          // "Shared With Me" mode (same as the owner app): only the shared pets' screens, the doctor's own stack is not mounted
-          <>
-            <Stack.Screen name="SharedMain" component={SharedTabs} />
-            <Stack.Screen
-              name="Legal"
-              component={LegalScreen}
-              options={page("Terms & Policies")}
-            />
-            <Stack.Screen
-              name="AiAssistant"
-              component={AssistantScreen}
-              options={{ animation: "slide_from_bottom" }}
-            />
-            <Stack.Screen
-              name="Chat"
-              component={ChatScreen}
-              options={page("Messages")}
-            />
-            <Stack.Screen name="ChatThread" component={ChatThreadScreen} />
-            <Stack.Screen
-              name="Search"
-              component={SearchScreen}
-              options={page("Search")}
-            />
-          </>
-        ) : (
-          <>
-            <Stack.Screen name="DoctorMain" component={DoctorTabs} />
-            <Stack.Screen
-              name="Legal"
-              component={LegalScreen}
-              options={page("Terms & Policies")}
-            />
-            <Stack.Screen
-              name="AiAssistant"
-              component={AssistantScreen}
-              options={{ animation: "slide_from_bottom" }}
-            />
-            <Stack.Screen
-              name="DoctorAppointment"
-              component={DoctorAppointmentScreen}
-              options={page("Appointment")}
-            />
-            <Stack.Screen
-              name="PrescriptionForm"
-              component={PrescriptionFormScreen}
-              options={page("Prescription")}
-            />
-            <Stack.Screen
-              name="PrescriptionView"
-              component={PrescriptionViewScreen}
-              options={page("Prescription")}
-            />
-            <Stack.Screen
-              name="MedicalRecordForm"
-              component={MedicalRecordFormScreen}
-              options={page("Medical record")}
-            />
-            <Stack.Screen
-              name="PatientDetail"
-              component={PatientDetailScreen}
-              options={page("Patient")}
-            />
-            <Stack.Screen
-              name="FollowUps"
-              component={FollowUpsScreen}
-              options={page("Follow-ups")}
-            />
-            <Stack.Screen
-              name="Prescriptions"
-              component={PrescriptionsScreen}
-              options={page("Prescriptions")}
-            />
-            <Stack.Screen
-              name="MedicalRecords"
-              component={MedicalRecordsScreen}
-              options={page("Medical Records")}
-            />
-            <Stack.Screen
-              name="Earnings"
-              component={EarningsScreen}
-              options={page("Earnings")}
-            />
-            <Stack.Screen
-              name="Availability"
-              component={AvailabilityScreen}
-              options={page("Availability")}
-            />
-            <Stack.Screen
-              name="DoctorLanguage"
-              component={DoctorLanguageScreen}
-              options={page("Language")}
-            />
-            <Stack.Screen
-              name="Notifications"
-              component={NotificationsScreen}
-              options={page("Notifications")}
-            />
-            <Stack.Screen
-              name="Chat"
-              component={ChatScreen}
-              options={page("Messages")}
-            />
-            <Stack.Screen name="ChatThread" component={ChatThreadScreen} />
-            <Stack.Screen
-              name="Search"
-              component={SearchScreen}
-              options={page("Search")}
-            />
-            <Stack.Screen
-              name="VideoCall"
-              component={VideoCallScreen}
-              options={{
-                headerShown: false,
-                presentation: "fullScreenModal",
-                gestureEnabled: false,
-              }}
-            />
-            <Stack.Screen name="DoctorPrescriptions" component={DoctorPrescriptionsScreen} options={{ headerShown: true, title: 'Prescriptions' }} />
-          </>
-        )}
-      </Stack.Navigator>
-    </NavigationContainer>
+    <>
+      <Tab.Navigator tabBar={(p) => <TabBar {...p} />} screenOptions={{ header: () => <DoctorHeader /> }}>
+        <Tab.Screen name="DoctorHome" component={DoctorHomeScreen} options={{ title: 'Home' }} />
+        <Tab.Screen name="DoctorSchedule" component={DoctorScheduleScreen} options={{ title: 'Schedule', tabBarBadge: pendingBadge }} />
+        <Tab.Screen name="DoctorStore" component={StoreScreen} options={{ title: 'Store', headerShown: false, tabBarBadge: cartCount > 0 ? cartCount : undefined }} />
+        <Tab.Screen name="DoctorProfile" component={DoctorProfileScreen} options={{ title: 'Profile', headerShown: false }} />
+      </Tab.Navigator>
+    </>
   );
+}
+
+/** Number of booking requests waiting for an answer (badge on the Schedule tab). Refreshes with the live tick. */
+function useBadges() {
+  const { tick } = useDoctor();
+  const [n, setN] = React.useState(0);
+  React.useEffect(() => {
+    let live = true;
+    doctorService.pending().then((l) => live && setN(l.length), () => {});
+    return () => { live = false; };
+  }, [tick]);
+  return { pendingBadge: n > 0 ? n : undefined };
 }

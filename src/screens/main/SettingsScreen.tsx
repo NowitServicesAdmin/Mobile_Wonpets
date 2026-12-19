@@ -13,7 +13,6 @@ import DocumentsSection from '../../components/settings/DocumentsSection';
 import NotificationsSection from '../../components/settings/NotificationsSection';
 import CollaboratorsSection from '../../components/settings/CollaboratorsSection';
 import SharedWithMeSection from '../../components/settings/SharedWithMeSection';
-import { SwitchAccountCard } from '../../components/ProfileSwitcher';
 import InviteSection from '../../components/settings/InviteSection';
 import FaqSection from '../../components/settings/FaqSection';
 import ContactSection from '../../components/settings/ContactSection';
@@ -201,9 +200,6 @@ export default function SettingsScreen({ route }: any) {
               </View>
               <Ionicons name="chevron-forward" size={20} color={colors.muted} />
             </Pressable>
-
-            {/* only shows when someone is sharing pets with you */}
-            <SwitchAccountCard />
 
             {groups.filter((g) => g.items.some(visible)).map((g) => (
               <View key={g.id}>

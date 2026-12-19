@@ -5,7 +5,7 @@ import { colors } from '../../theme';
 import { Empty, cn } from '../../components/ui';
 import { DashboardSkeleton } from '../../components/Skeletons';
 import {
-  AreaChart, Donut, LoadError, OrderBadge, SMCard, SMCardHead, SMStat, SMStatGrid, SM_PAD, SM_TINT, inrShort, numShort,
+  AreaChart, Donut, LoadError, OrderBadge, SMCard, SMCardHead, SMStat, SMStatGrid, SM_PAD, SM_TINT, inr0, inrShort, numShort,
 } from '../../components/storeManager/SMUI';
 import { useRemote } from '../../hooks/useRemote';
 import { smService, SMPerformanceDays } from '../../services/storeManager.service';
@@ -79,7 +79,7 @@ export default function SMDashboardScreen({ navigation }: any) {
   const totalOrders = statusRows.reduce((s, r) => s + r.value, 0);
 
   const promo = d.topOffers[0];
-  const promoTitle = promo ? (promo.discountType === 'Percentage' ? `Flat ${promo.discount}% OFF` : `Flat ₹${promo.discount} OFF`) : 'No active promotion';
+  const promoTitle = promo ? (promo.discountType === 'Percentage' ? `Flat ${promo.discount}% OFF` : `Flat ${inr0(promo.discount)} OFF`) : 'No active promotion';
 
   const pf = performance.data;
   const perf: { label: string; key: 'revenue' | 'orders' | 'customers'; icon: Icon; fg: string; fmt: (n: number) => string }[] = [
@@ -104,7 +104,7 @@ export default function SMDashboardScreen({ navigation }: any) {
         <SMCardHead title="Sales Overview" caption="Revenue trend for your store"
           right={
             <View className="flex-row bg-cream rounded-full p-0.5 border border-line">
-              {([['year', 'This Year'], ['6m', '6 Months']] as [Range, string][]).map(([k, l]) => (
+              {([['year', 'This Year'], ['6m', 'Last 6 Months']] as [Range, string][]).map(([k, l]) => (
                 <Pressable key={k} onPress={() => setRange(k)} accessibilityRole="button" className={cn('px-2.5 py-1 rounded-full', range === k && 'bg-primary')}>
                   <Text className={cn('text-[11px] font-bold', range === k ? 'text-white' : 'text-muted')}>{l}</Text>
                 </Pressable>

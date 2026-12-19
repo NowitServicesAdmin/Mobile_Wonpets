@@ -21,6 +21,9 @@ export type ScheduleItem = {
   /** custom-task only: the recurring task this occurrence belongs to */
   taskId?: string;
   apptStatus?: string;
+  /** set on a task of a pet another owner shared with me: whose pet it is (these can be ticked off, never paused or deleted) */
+  ownerId?: string;
+  ownerName?: string;
   /** medicine only: what the backend needs to mark a dose as given */
   prescriptionId?: string;
   medicineIndex?: number;

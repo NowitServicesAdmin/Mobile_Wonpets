@@ -3,23 +3,24 @@ import { ActivityIndicator, Image, Keyboard, Pressable, ScrollView, Text, TextIn
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { colors } from '../../theme';
-import { Button, Empty, T } from '../../components/ui';
+import { Button, Empty, T, cn } from '../../components/ui';
 import ImageResultCard from '../../components/search/ImageResultCard';
 import { toast } from '../../components/WonPetsAlert';
 import { ClassifyResult, sharedService } from '../../services/shared.service';
 import { SearchGroup, SearchItem, searchService } from '../../services/search.service';
 import { errorMessage } from '../../services/api';
 import { SearchRole, SearchTarget, searchPages } from '../../config/searchPages';
-import { resolveSearchTarget } from '../../utils/searchTarget';
+import { imageStepTarget, resolveSearchTarget } from '../../utils/searchTarget';
 import { useAuth } from '../../context/AuthContext';
-import { useManaged } from '../../context/ManagedContext';
 import { ensurePermission } from '../../utils/permissions';
+
+/** Icons for the photo-search "what next" steps (web ImageResultNextSteps). */
+const STEP_ICON: Record<string, React.ComponentProps<typeof Ionicons>['name']> = { store: 'storefront-outline', resell: 'repeat', add_to_store: 'add-circle-outline', find_doctor: 'medkit-outline' };
 
 const SEARCH_HINT: Record<SearchRole, string> = {
   user: 'Find your pets, products, orders, appointments or any page. Tap the camera to search by photo.',
   doctor: 'Find your patients, appointments, prescriptions or any page. Tap the camera to search by photo.',
   store_manager: 'Find your products, orders, customers or any page. Tap the camera to search by photo.',
-  collaborator: 'Find the pets shared with you or any page. Tap the camera to search by photo.',
 };
 
 const MIN_CHARS = 2;
@@ -32,9 +33,7 @@ type Section = { label: string; rows: Row[] };
 export default function SearchScreen({ navigation, route }: any) {
   // One search screen for every login - pages and results are scoped to the signed-in role (like the web header search)
   const { user } = useAuth();
-  const { isManaged } = useManaged();
-  const role: SearchRole = isManaged ? 'collaborator' : user?.role === 'doctor' ? 'doctor' : user?.role === 'store_manager' ? 'store_manager' : 'user';
-  const scope = role === 'collaborator' ? 'shared' : undefined;
+  const role: SearchRole = user?.role === 'doctor' ? 'doctor' : user?.role === 'store_manager' ? 'store_manager' : 'user';
   const hint = SEARCH_HINT[role];
   const [q, setQ] = useState<string>(route.params?.q ?? '');
   const trimmed = q.trim();
@@ -59,7 +58,7 @@ export default function SearchScreen({ navigation, route }: any) {
     setBusy(true); setFailed(false);
     const t = setTimeout(async () => {
       try {
-        const g = await searchService.global(trimmed, controller.signal, scope);
+        const g = await searchService.global(trimmed, controller.signal);
         if (!controller.signal.aborted) { setGroups(g); setFailed(false); }
       } catch (e: any) {
         if (e?.code === 'ERR_CANCELED' || e?.name === 'CanceledError' || controller.signal.aborted) return;
@@ -69,7 +68,7 @@ export default function SearchScreen({ navigation, route }: any) {
       }
     }, DEBOUNCE_MS);
     return () => { clearTimeout(t); controller.abort(); };
-  }, [trimmed, scope]);
+  }, [trimmed]);
 
   // "Pages" (instant, local) first, then whatever the server found
   const sections = useMemo<Section[]>(() => {
@@ -147,6 +146,26 @@ export default function SearchScreen({ navigation, route }: any) {
             )}
             {scanning && <View className="items-center py-5 gap-2"><ActivityIndicator color={colors.primary} /><Text className={T.small}>Identifying…</Text></View>}
             {!!photo && !scanning && result && <ImageResultCard uri={photo} result={result} />}
+            {!!photo && !scanning && !!result?.nextSteps?.length && (
+              <View className="gap-2">
+                <Text className="text-xs font-extrabold uppercase tracking-wider text-primary-dark">What next?</Text>
+                {result.nextSteps.map((step) => {
+                  const go = imageStepTarget({ ...step, params: { ...step.params, ...(step.type === 'find_doctor' && result.urgency ? { urgency: String(result.urgency).toLowerCase() } : {}) } });
+                  if (!go) return null;
+                  const urgent = step.type === 'find_doctor' && String(result.urgency).toLowerCase() === 'high';
+                  return (
+                    <Pressable key={step.id} onPress={() => navigation.navigate(go.name, go.params)} accessibilityRole="button"
+                      className={cn('flex-row items-center gap-3 rounded-2xl border p-3 active:opacity-80', urgent ? 'bg-red-soft border-red' : 'bg-white border-line')}>
+                      <View className={cn('w-10 h-10 rounded-xl items-center justify-center', urgent ? 'bg-red' : 'bg-primary-soft')}>
+                        <Ionicons name={STEP_ICON[step.type] ?? 'arrow-forward'} size={19} color={urgent ? '#fff' : colors.primary} />
+                      </View>
+                      <View className="flex-1"><Text className="font-bold text-[14px] text-ink">{step.label}</Text>{!!step.description && <Text className={T.small} numberOfLines={2}>{step.description}</Text>}</View>
+                      <Ionicons name="chevron-forward" size={17} color={colors.muted} />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
             {!!photo && !scanning && !result && <Text className="text-center text-sm text-muted">We couldn't identify that photo.</Text>}
             {!!photo && !scanning && <Button variant="outline" title="Try another photo" icon={<Ionicons name="refresh" size={17} color={colors.primary} />} onPress={reset} />}
           </View>

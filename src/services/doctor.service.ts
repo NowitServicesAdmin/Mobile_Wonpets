@@ -1,10 +1,14 @@
 import { api } from './api';
+import type { CalendarItem } from './pets.service';
 import { absUrl } from './mappers';
 import type { Appointment } from '../data/mock';
+import { nameOf } from '../utils/sharedAccess';
 import {
   DoctorPatient, DoctorRx, FollowUp, HistoryEntry, MedicalRecordView, RxMedicine, VaccinationView,
-  mapDoctorAppointment, mapFollowUp, mapHistory, mapPatient, mapRecord, mapRx, mapVaccination,
+  mapDoctorAppointment, mapFollowUp, mapHistory, mapPatient, mapRecord, mapRx, mapVaccination, mapAttachment, type RecordAttachment,
 } from './doctor.mappers';
+
+export type VaccinationInput = { petId: string; vaccineName: string; doseNumber: string; vaccinationDate: string; nextDueDate: string; status: 'Completed' | 'Pending' };
 
 export type MedicalRecordItem = {
   id: string; recordNo?: string; appointmentId?: string; pet: string; breed: string; image?: string; owner: string; phone?: string;
@@ -76,6 +80,17 @@ export const doctorService = {
 
   /* ---------------------------- appointments ----------------------------- */
   /** Everything booked for one day (YYYY-MM-DD), cancelled ones excluded by the server. */
+  /** Hero numbers of the web dashboard (GET /doctor-dashboard/overview): today's visits, patients, consultations this week, follow-ups. */
+  async heroStats(): Promise<{ today: number; patients: number; consultations: number; followUps: number }> {
+    const { data } = await api.get('/doctor-dashboard/overview', { params: { period: 'today' } });
+    const h = data.hero || {};
+    return { today: n(h.today), patients: n(h.patients), consultations: n(h.consultations), followUps: n(h.followUps) };
+  },
+  /** Doctor calendar (web /doctor/calendar): the doctor's appointments between two dates, in the calendar item shape. */
+  async calendarRange(from: string, to: string): Promise<CalendarItem[]> {
+    const { data } = await api.get('/doctor-appointments/range', { params: { from, to } });
+    return (data.items || []).map((it: any) => ({ ...it, id: it.id ? String(it.id) : undefined, pet: it.pet ? { ...it.pet, _id: String(it.pet._id || '') } : undefined }));
+  },
   async day(date: string): Promise<Appointment[]> {
     const { data } = await api.get('/doctor-appointments/today', { params: { date } });
     return list(data.appointments, mapDoctorAppointment);
@@ -100,6 +115,11 @@ export const doctorService = {
     return { ready: r.status === 200 && !!(r.data.aiNote ?? r.data.note), note: r.data.aiNote ?? r.data.note };
   },
 
+  /** Online visits: the call transcript (null while it is still being prepared). */
+  async transcript(id: string): Promise<string | null> {
+    const res = await api.get(`/appointments/${id}/transcript`);
+    return res.status === 202 ? null : res.data?.transcriptText || null;
+  },
   /* ------------------------------- patients ------------------------------ */
   async patients(): Promise<DoctorPatient[]> { return list((await api.get('/doctor-patients')).data.patients, mapPatient); },
   async patient(petId: string) {
@@ -116,9 +136,18 @@ export const doctorService = {
   async patientHistory(petId: string): Promise<HistoryEntry[]> { return list((await api.get(`/doctor-patients/${petId}/medical-history`)).data.records, mapHistory); },
   async patientVaccinations(petId: string): Promise<VaccinationView[]> { return list((await api.get(`/doctor-patients/${petId}/vaccinations`)).data.vaccinations, mapVaccination); },
 
+  /** Add / edit / delete a vaccination (web doctorVaccinationService). Dates are YYYY-MM-DD. */
+  async saveVaccination(v: VaccinationInput, id?: string) {
+    const body = { vaccineName: v.vaccineName.trim(), doseNumber: Number(v.doseNumber) || 1, vaccinationDate: v.vaccinationDate, nextDueDate: v.nextDueDate || null, status: v.status };
+    if (id) await api.put(`/vaccinations/${id}`, body);
+    else await api.post('/vaccinations', { ...body, petId: v.petId });
+  },
+  async deleteVaccination(id: string) { await api.delete(`/vaccinations/${id}`); },
+
   /* ----------------------------- prescriptions --------------------------- */
   async prescriptions(): Promise<DoctorRx[]> { return list((await api.get('/doctor-prescriptions')).data.prescriptions, mapRx); },
   async followUps(): Promise<FollowUp[]> { return list((await api.get('/doctor-prescriptions/followups')).data.followUps, mapFollowUp); },
+  async deletePrescription(id: string) { await api.delete(`/doctor-prescriptions/${id}`); },
   async prescriptionFor(appointmentId: string): Promise<DoctorRx | null> {
     try { return mapRx((await api.get(`/doctor-prescriptions/appointment/${appointmentId}`)).data.prescription); }
     catch (e: any) { if (e?.status === 404) return null; throw e; }
@@ -138,12 +167,23 @@ export const doctorService = {
     try { return mapRecord((await api.get(`/medical-records/appointment/${appointmentId}`)).data.medicalRecord); }
     catch (e: any) { if (e?.status === 404) return null; throw e; }
   },
+  /** Examination files the doctor adds to a visit (multipart "files", up to 5 per upload). Returns the record's attachments. */
+  async uploadAttachments(appointmentId: string, files: { uri: string; name: string; type: string }[]): Promise<RecordAttachment[]> {
+    const f = new FormData();
+    files.forEach((x) => f.append('files', x as any));
+    const { data } = await api.post(`/medical-records/appointment/${appointmentId}/attachments`, f, { headers: { 'Content-Type': 'multipart/form-data' } });
+    return (data.record?.attachments || []).map(mapAttachment);
+  },
+  async deleteAttachment(appointmentId: string, attachmentId: string): Promise<RecordAttachment[]> {
+    const { data } = await api.delete(`/medical-records/appointment/${appointmentId}/attachments/${attachmentId}`);
+    return (data.attachments || []).map(mapAttachment);
+  },
   /** Every record this doctor has written, newest first (the web "Medical Records" page). */
   async records(): Promise<MedicalRecordItem[]> {
     const { data } = await api.get('/medical-records');
     return list(data.records, (r: any): MedicalRecordItem => ({
       id: String(r._id), recordNo: r.recordId, appointmentId: r.appointmentId ? String(r.appointmentId) : undefined,
-      pet: r.pet || 'Pet', breed: r.breed || '', image: absUrl(r.image), owner: r.owner || '', phone: r.phone,
+      pet: r.pet || 'Pet', breed: r.breed || '', image: absUrl(r.image), owner: nameOf(r.owner) || '', phone: r.phone,
       diagnosis: r.diagnosis || '', symptoms: r.symptoms || '', treatment: r.treatment || '', visitType: r.visitType || 'General',
       visitDate: String(r.visitDate || r.createdAt || '').slice(0, 10),
     }));
@@ -152,6 +192,8 @@ export const doctorService = {
     if (existingId) await api.put(`/medical-records/${existingId}`, b);
     else await api.post('/medical-records', b);
   },
+
+  async deleteRecord(id: string) { await api.delete(`/medical-records/${id}`); },
 
   /* ------------------------------- earnings ------------------------------ */
   /** Same endpoint and range options as the web Earnings page (week / month / 3months / year / custom with startDate + endDate). */

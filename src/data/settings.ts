@@ -22,6 +22,7 @@ export const NOTIFICATION_GROUPS: Record<PrefGroup, { label: string; title: stri
     appointmentReminders: { title: 'Appointment reminders', description: 'A heads-up before an upcoming appointment.' },
     vaccinationReminders: { title: 'Vaccination reminders', description: 'Upcoming and overdue vaccination alerts.' },
     medicineReminders: { title: 'Medicine reminders', description: 'Prescription and medicine reminders.' },
+    birthdayReminders: { title: 'Pet birthday reminders', description: "A week before, the day before and on your pet's birthday." },
     petCheckupReminders: { title: 'Pet checkup reminders', description: 'Upcoming and overdue pet visits and health checkups.' },
     collaborationReminders: { title: 'Collaboration reminders', description: 'Warnings when shared-pet access is about to expire.' },
     subscriptionReminders: { title: 'Subscription reminders', description: 'Upcoming and expired subscription alerts.' },
@@ -47,6 +48,8 @@ export const STORE_DOCUMENT_TYPES: DocType[] = [
   { key: 'gst', title: 'GST Certificate', hint: 'Your GST registration certificate. PDF or image, up to 5 MB.' },
   { key: 'identity', title: 'Identity Proof', hint: 'Aadhaar, passport, driving licence or voter ID. PDF or image, up to 5 MB.' },
 ];
+/** Which notification switches a doctor sees (web NOTIFICATION_CATEGORIES_BY_ROLE.doctor). Hidden ones keep their value on save. */
+export const DOCTOR_NOTIFICATION_KEYS = { email: ['appointments', 'reminders', 'importantAlerts'], notifications: ['appointments', 'messages'], alerts: ['appointmentReminders', 'subscriptionReminders', 'importantAlerts'] };
 /** Which notification switches a store manager sees (web NOTIFICATION_CATEGORIES_BY_ROLE['store manager']). */
 export const STORE_NOTIFICATION_KEYS = { email: ['orders', 'importantAlerts'], notifications: ['orders'], alerts: ['subscriptionReminders', 'importantAlerts'] };
 /** Store manager FAQs (shown when the server has none). */

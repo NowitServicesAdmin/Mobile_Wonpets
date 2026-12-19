@@ -7,7 +7,10 @@ import CustomDropdown from '../../components/CustomDropdown';
 import DateFields from '../../components/DateFields';
 import { WonPetsAlert, toast } from '../../components/WonPetsAlert';
 import { usePets } from '../../context/PetsContext';
-import { timeOptions } from '../../utils/schedule';
+import { careTypeOf, reminderLabel, repeatSummary, taskFormError, timeOptions, toTimeLabel } from '../../utils/schedule';
+import CareActivitySheet from '../../components/care/CareActivitySheet';
+import { CareActivity, careService } from '../../services/pets.service';
+import { errorMessage } from '../../services/api';
 import { formatIsoDate } from '../../utils/petAge';
 
 const emptyForm = { title: '', description: '', date: '', time: '', repeatDaily: false, endDate: '' };
@@ -41,6 +44,18 @@ export default function ManageTasksScreen({ navigation, route }: any) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  // Care plan (web Care page): typed activities with weekday repeats and reminders
+  const [care, setCare] = useState<CareActivity[]>([]);
+  const [careSheet, setCareSheet] = useState<{ open: boolean; activity: CareActivity | null }>({ open: false, activity: null });
+  const loadCare = () => careService.list().then(setCare, () => {});
+  useEffect(() => { loadCare(); }, []);
+  const petCare = care.filter((a) => a.petId === petId);
+  const removeCare = async (a: CareActivity) => {
+    const res = await WonPetsAlert.delete('Delete activity?', `"${a.name}" will be removed from the care plan.`, { confirmText: 'Yes, delete' });
+    if (!res.isConfirmed) return;
+    try { await careService.remove(a.id); setCare((l) => l.filter((x) => x.id !== a.id)); toast.success('Activity deleted'); }
+    catch (e) { toast.error(errorMessage(e, 'Could not delete the activity.')); }
+  };
   const set = (patch: Partial<typeof emptyForm>) => setForm((f) => ({ ...f, ...patch }));
 
   // daily tasks depend on the pet's animal type, so load them per pet
@@ -62,7 +77,8 @@ export default function ManageTasksScreen({ navigation, route }: any) {
   const canSave = editingId ? !!form.title.trim() && !!form.time && taskChanged : !!form.title.trim() && !!form.time && !!form.date;
 
   const create = async () => {
-    if (!form.title.trim() || !form.time || !form.date) { toast.error('Title, date and time are required.'); return; }
+    const problem = taskFormError({ ...form, repeating: form.repeatDaily });
+    if (problem) { toast.error(problem); return; }
     if (form.repeatDaily) {
       if (!(await createOwnerTask({ petId, title: form.title.trim(), description: form.description.trim(), time: form.time, startDate: form.date, endDate: form.endDate || null }))) return;
       toast.success('Task created');
@@ -127,6 +143,40 @@ export default function ManageTasksScreen({ navigation, route }: any) {
               <Text maxFontSizeMultiplier={1.1} className="text-[11px] text-muted" numberOfLines={1}>My active tasks</Text>
             </View>
           </View>
+        </View>
+
+        {/* Care plan activities (web Care page / AddCareActivityForm) */}
+        <View className={panel}>
+          <View className={panelHead}>
+            <View className="flex-1">
+              <Text maxFontSizeMultiplier={1.15} className="text-[15px] font-extrabold text-ink">Care plan</Text>
+              <Text maxFontSizeMultiplier={1.1} className="text-[11px] text-muted">Feeding, grooming, medication, checkups and more, with reminders</Text>
+            </View>
+            <Pressable onPress={() => setCareSheet({ open: true, activity: null })} accessibilityRole="button" accessibilityLabel="Add care activity" className="flex-row items-center gap-1 bg-primary rounded-full px-3 py-1.5 active:opacity-80">
+              <Ionicons name="add" size={15} color="#fff" /><Text className="text-[12px] font-bold text-white">Add</Text>
+            </Pressable>
+          </View>
+          {!petCare.length ? (
+            <Text className="text-[12px] text-muted px-4 py-4">No care activities for this pet yet.</Text>
+          ) : (
+            petCare.map((a) => {
+              const t = careTypeOf(a.type);
+              return (
+                <View key={a.id} className="flex-row items-center gap-3 px-4 py-3 border-b border-orange-50">
+                  <View style={{ backgroundColor: t.soft }} className="w-10 h-10 rounded-xl items-center justify-center"><Ionicons name={t.icon as any} size={18} color={t.color} /></View>
+                  <View className="flex-1">
+                    <Text maxFontSizeMultiplier={1.1} className="text-[14px] font-bold text-ink" numberOfLines={1}>{a.name}</Text>
+                    <Text maxFontSizeMultiplier={1.1} className="text-[11px] text-muted" numberOfLines={1}>{toTimeLabel(a.time)} · {repeatSummary(a.repeat, a.daysOfWeek)}{a.repeat === 'none' ? ` · ${a.date}` : a.repeatUntil ? ` · until ${a.repeatUntil}` : ''}</Text>
+                    <View className="flex-row items-center gap-1 mt-0.5"><Ionicons name="alarm-outline" size={11} color={colors.muted} /><Text maxFontSizeMultiplier={1.1} className="text-[11px] text-muted">{reminderLabel(a.reminderMinutes)}</Text></View>
+                  </View>
+                  <View className="flex-row items-center gap-1.5">
+                    <IconBtn icon="pencil" tint={colors.blue} bg="bg-blue-soft" label={`Edit ${a.name}`} onPress={() => setCareSheet({ open: true, activity: a })} />
+                    <IconBtn icon="trash-outline" tint={colors.red} bg="bg-red-soft" label={`Delete ${a.name}`} onPress={() => removeCare(a)} />
+                  </View>
+                </View>
+              );
+            })
+          )}
         </View>
 
         {/* Daily care plan */}
@@ -264,6 +314,8 @@ export default function ManageTasksScreen({ navigation, route }: any) {
           )}
         </View>
       </ScrollView>
+      <CareActivitySheet visible={careSheet.open} activity={careSheet.activity} pets={pets} defaultPetId={petId}
+        onClose={() => setCareSheet({ open: false, activity: null })} onSaved={() => loadCare()} />
     </KeyboardAvoidingView>
   );
 }

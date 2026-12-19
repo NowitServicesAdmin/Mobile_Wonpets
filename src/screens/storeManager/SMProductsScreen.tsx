@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
@@ -17,6 +17,9 @@ import { useInfiniteSlice } from '../../hooks/useInfiniteSlice';
 import { errorMessage } from '../../services/api';
 import { SMProduct, smService, stockStatus } from '../../services/storeManager.service';
 import { useStoreManager } from '../../context/StoreManagerContext';
+import { useSettings } from '../../context/SettingsContext';
+import { storeAddLock } from '../../utils/planLimits';
+import { promptUpgrade } from '../../components/storeManager/SMUI';
 
 type Icon = keyof typeof Ionicons.glyphMap;
 type Sort = 'newest' | 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc' | 'stock-asc' | 'stock-desc';
@@ -35,6 +38,10 @@ const TYPE_OPTS = [{ value: '', label: 'All types' }, { value: 'product', label:
 /** Every product and pet listing in the store. Open with { category, categoryName } to show one category. */
 export default function SMProductsScreen({ navigation, route }: any) {
   const { tick } = useStoreManager();
+  // plan caps (web usePlanLimits): usage changes after every add / delete, so re-read on each sync
+  const { limits, refreshSubscription } = useSettings();
+  useEffect(() => { refreshSubscription().catch(() => {}); }, [tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const addLock = storeAddLock(limits).add;
   const q = useRemote(async () => ({ products: await smService.products(), cats: await smService.categories().catch(() => []) }), [], tick);
   const [search, setSearch] = useState('');
   const [statusF, setStatusF] = useState('');
@@ -46,6 +53,14 @@ export default function SMProductsScreen({ navigation, route }: any) {
   const [category, setCategory] = useState<{ id: string; name: string } | null>(route.params?.category ? { id: route.params.category, name: route.params.categoryName || 'Category' } : null);
 
   const all = q.data?.products ?? [];
+  // "View Product" from a review opens that product's details once the list is loaded
+  const viewId: string | undefined = route.params?.viewProductId;
+  useEffect(() => {
+    if (!viewId || !q.data) return;
+    const p = q.data.products.find((x) => x.id === viewId);
+    if (p) setView(p); else toast.error('This product is no longer in your store.');
+    navigation.setParams({ viewProductId: undefined });
+  }, [viewId, q.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const cats = q.data?.cats ?? [];
   const list = useMemo(() => {
     const k = search.trim().toLowerCase();
@@ -107,8 +122,8 @@ export default function SMProductsScreen({ navigation, route }: any) {
       )}
       <View className="flex-row items-center justify-between">
         <Text className="text-[11.5px] text-muted">{numShort(list.length)} product{list.length === 1 ? '' : 's'} · {SORTS.find((x) => x.key === sort)?.label}</Text>
-        <Pressable onPress={() => navigation.navigate('SMProductForm', category ? { category: category.id } : undefined)} accessibilityRole="button" accessibilityLabel="Add Product" className="flex-row items-center gap-1 bg-primary rounded-xl px-3 py-2 active:opacity-80">
-          <Ionicons name="add" size={16} color="#fff" /><Text className="text-white font-extrabold text-[12.5px]">Add Product</Text>
+        <Pressable onPress={() => (addLock.locked ? promptUpgrade(addLock, navigation) : navigation.navigate('SMProductForm', category ? { category: category.id } : undefined))} accessibilityRole="button" accessibilityLabel={addLock.locked ? 'Add Product (plan limit reached)' : 'Add Product'} className={cn('flex-row items-center gap-1 rounded-xl px-3 py-2 active:opacity-80', addLock.locked ? 'bg-gray-400' : 'bg-primary')}>
+          <Ionicons name={addLock.locked ? 'lock-closed' : 'add'} size={16} color="#fff" /><Text className="text-white font-extrabold text-[12.5px]">Add Product</Text>
         </Pressable>
       </View>
     </View>

@@ -14,6 +14,10 @@ export type Pet = {
   dob?: string; image?: string; animalType?: string; activity?: number;
   /** Health score 0-100 shown on the pet profile. */
   health?: number;
+  /** Human pet ID shown on the web pet card ("Pet ID: WP-1234"). */
+  petCode?: string;
+  /** What is lowering the health score right now (server pet.healthFactors), e.g. { label: 'Vaccinations', points: '-10', detail: 'Rabies is overdue' }. */
+  healthFactors?: { label: string; points: string | number; detail: string }[];
   /** Reported missing - the public QR page then shows the owner's contact info. */
   isMissing?: boolean; missingSince?: string;
   /** Token embedded in the QR code link. */
@@ -48,6 +52,10 @@ export type Appointment = {
   appointmentNo?: string; time24?: string; meetingLink?: string; hasPrescription?: boolean; paymentStatus?: string; doctorImage?: string; doctorSpec?: string; clinic?: string; petImage?: string;
   /** The vet moved this appointment (status stays Pending) and the pet owner still has to accept the new time or pick another. */
   awaitingYou?: boolean;
+  /** Clinic visits: the vet's clinic address and coordinates (for Get Directions). */
+  clinicAddress?: string; clinicLat?: number; clinicLng?: number;
+  /** "Labrador · 2 years" line under the pet name. */
+  petBreed?: string;
   /** Filled in for the doctor role: who owns the pet being seen. */
   owner?: string; ownerId?: string; ownerPhone?: string; ownerImage?: string; breed?: string; petGender?: string; petWeight?: string; aiNote?: string; mapUrl?: string;
 };
@@ -65,7 +73,7 @@ export const appointments: Appointment[] = [
 export type Product = {
   id: string; name: string; category: string; emoji: string; price: number; mrp: number; off: number; rating: number; reviews: number; source: string; stock: number; description: string;
   /** Set by the API mapper. */
-  image?: string; images?: string[]; itemType?: 'pet' | 'product'; categoryId?: string; storeManagerId?: string; breed?: string; badge?: string; brand?: string; createdAt?: string;
+  image?: string; images?: string[]; itemType?: 'pet' | 'product'; gender?: string; categoryId?: string; storeManagerId?: string; breed?: string; badge?: string; brand?: string; createdAt?: string;
 };
 export const products: Product[] = [
   { id: 'p1', name: 'Golden Retriever Dog Ag…', category: 'Pets', emoji: '🐕', price: 9200, mrp: 10000, off: 8, rating: 5.0, reviews: 1, source: 'Car pets', stock: 1, description: 'Healthy, vaccinated Golden Retriever.' },

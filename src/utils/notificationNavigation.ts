@@ -23,6 +23,14 @@ export function getNotificationTarget(actionUrl?: string | null): SearchTarget |
   // Legacy medicine-reminder link: no /owner/schedule page, it lives on the dashboard
   if (/^\/owner\/schedule(?=[?#]|$)/.test(url)) url = '/owner/dashboard';
 
+  // Pet pages moved from /owner/dashboard/pets/:id to /owner/pets/:id; there is no /care page, care reminders open /owner/care
+  url = url.replace(/^\/owner\/dashboard\/pets(?=[/?#]|$)/, '/owner/pets').replace(/^\/care(?=[?#]|$)/, '/owner/care');
+
+  // Old /collaborator/* links (sent before shared pets moved into the owner's own pages) open the owner's pages
+  url = url.replace(/^\/collaborator\/chat(?=[?#]|$)/, '/owner/pets/shared/chat');
+  url = url.replace(/^\/(collaborator\/(dashboard|overview)|owner\/pets\/shared(\/overview)?)(?=[?#]|$).*/, '/owner/pets');
+  url = url.replace(/^\/collaborator\/settings(?=[?#]|$)/, '/owner/settings').replace(/^\/collaborator\/notifications(?=[?#]|$)/, '/owner/notifications');
+
   // Never send a pet owner to a store-manager page
   if (url.startsWith('/storemanager/')) {
     const orderId = param(url, 'orderId');
@@ -61,11 +69,29 @@ export function getNotificationTargetFor(n: { actionUrl?: string; type?: string;
 }
 
 export function getDoctorNotificationTarget(n: { actionUrl?: string; type?: string }): SearchTarget | null {
-  const url = n.actionUrl && !/^https?:\/\//i.test(n.actionUrl) ? n.actionUrl : '';
+  // shared-pet alerts carry owner links; a doctor opens the doctor equivalents (web getNotificationRoute for role doctor)
+  const url = (n.actionUrl && !/^https?:\/\//i.test(n.actionUrl) ? n.actionUrl : '')
+    .replace(/^\/owner\/pets\/shared(?=\/)/, '/doctor/shared')
+    .replace(/^\/owner\/(care|pets(\/[^?#]*)?)(?=[?#]|$)/, '/doctor/shared')
+    .replace(/^\/owner\/(dashboard|calendar|settings|notifications)(?=[?#]|$)/, '/doctor/$1');
   const appt = param(url, 'appointmentId');
   if (appt) return { name: 'DoctorAppointment', params: { id: appt } };
+  // pets an owner shared with this doctor (/doctor/shared, /doctor/shared/pets/:ownerId/:petId, /doctor/shared/chat?ownerId=...)
+  if (/^\/doctor\/shared(?=[/?#]|$)/.test(url)) {
+    const shared = resolveSearchTarget(url, 'doctor');
+    if (shared) return shared;
+  }
   if (/\/chat(\?|$)/.test(url)) return { name: 'Chat' };
+  if (/^\/doctor\/(settings|profile|calendar|notifications)(?=[?#]|$)/.test(url)) {
+    const page = resolveSearchTarget(url, 'doctor');
+    if (page) return page;
+  }
   if (/subscri/i.test(url)) return { name: 'DoctorMain', params: { screen: 'DoctorProfile', params: { open: 'subscription', at: Date.now() } } };
+  // dashboard sub-pages (availability schedule, prescriptions, records, follow-ups, patients) open their own screen
+  if (/^\/doctor\/dashboard\/[a-z]/.test(url)) {
+    const page = resolveSearchTarget(url, 'doctor');
+    if (page) return page;
+  }
   if (/\/doctor\/(schedule|dashboard)/.test(url)) return { name: 'DoctorMain', params: { screen: 'DoctorSchedule' } };
   switch (n.type) {
     case 'Appointment': return { name: 'DoctorMain', params: { screen: 'DoctorSchedule' } };
@@ -83,11 +109,12 @@ export function getStoreNotificationTarget(n: { actionUrl?: string; type?: strin
   const orderId = param(url, 'orderId');
   if (orderId) return { name: 'SMOrderDetail', params: { id: orderId } };
   const tab = (screen: string, params?: object): SearchTarget => ({ name: 'SMMain', params: { screen, params } });
-  if (/\/management\/orders/.test(url)) return { name: 'SMOrders' };
-  if (/\/management\/reviews/.test(url)) return { name: 'SMReviews' };
-  if (/\/management\/inventory/.test(url)) return { name: 'SMInventory' };
-  if (/\/management\/products/.test(url)) return { name: 'SMProducts' };
-  if (/\/management\/offers/.test(url)) return { name: 'SMOffers' };
+  if (/\/(management\/)?orders/.test(url)) return { name: 'SMOrders' };
+  if (/\/(management\/)?reviews/.test(url)) return { name: 'SMReviews' };
+  if (/\/(management\/)?inventory/.test(url)) return { name: 'SMInventory' };
+  if (/\/(management\/)?products/.test(url)) return { name: 'SMProducts' };
+  if (/\/(management\/)?(offers|coupons)/.test(url)) return { name: 'SMOffers' };
+  if (/\/reports/.test(url)) return { name: 'SMReports' };
   if (/\/earnings/.test(url)) return tab('SMEarnings');
   if (/\/settings/.test(url)) return tab('SMProfile', { open: /subscri/i.test(url) ? 'subscription' : /kyc/i.test(url) ? 'kyc' : /document/i.test(url) ? 'documents' : 'store', at: Date.now() });
   const text = `${n.title ?? ''} ${n.body ?? ''}`.toLowerCase();

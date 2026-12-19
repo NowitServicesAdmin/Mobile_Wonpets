@@ -16,14 +16,17 @@ import KycSection, { KYC_STATUS } from '../../components/doctor/KycSection';
 import DocumentsSection from '../../components/settings/DocumentsSection';
 import NotificationsSection from '../../components/settings/NotificationsSection';
 import LanguageSection from '../../components/settings/LanguageSection';
+import RegionSection from '../../components/settings/RegionSection';
 import FaqSection from '../../components/settings/FaqSection';
 import ContactSection from '../../components/settings/ContactSection';
 import LegalSection from '../../components/settings/LegalSection';
 import { versionFooter } from '../../config/version';
 import SharedWithMeSection from '../../components/settings/SharedWithMeSection';
 import SubscriptionSection from '../../components/settings/SubscriptionSection';
-import { SwitchAccountCard } from '../../components/ProfileSwitcher';
-import { DOCTOR_DOCUMENT_TYPES } from '../../data/settings';
+import { DOCTOR_DOCUMENT_TYPES, DOCTOR_NOTIFICATION_KEYS } from '../../data/settings';
+
+/** Doctors only see their own switches (web NOTIFICATION_CATEGORIES_BY_ROLE.doctor). */
+const DoctorNotifications = () => <NotificationsSection only={DOCTOR_NOTIFICATION_KEYS} />;
 import { KycStatus, kycService } from '../../services/kyc.service';
 import { STATUS_OPTIONS, useDoctor } from '../../context/DoctorContext';
 import { useAuth } from '../../context/AuthContext';
@@ -33,7 +36,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { headerLocation } from '../../utils/location';
 
 type IconName = keyof typeof Ionicons.glyphMap;
-type Key = 'profile' | 'clinic' | 'kyc' | 'subscription' | 'documents' | 'prefs' | 'shared' | 'language' | 'faq' | 'support' | 'legal';
+type Key = 'profile' | 'clinic' | 'kyc' | 'subscription' | 'documents' | 'prefs' | 'shared' | 'language' | 'region' | 'faq' | 'support' | 'legal';
 
 const DocumentsBody = () => <DocumentsSection types={DOCTOR_DOCUMENT_TYPES} />;
 const sections: Record<Key, { title: string; icon: IconName; Body: React.ComponentType<any> }> = {
@@ -42,9 +45,10 @@ const sections: Record<Key, { title: string; icon: IconName; Body: React.Compone
   kyc: { title: 'KYC & payouts', icon: 'card-outline', Body: KycSection },
   subscription: { title: 'Subscription', icon: 'card-outline', Body: SubscriptionSection },
   documents: { title: 'Documents', icon: 'document-text-outline', Body: DocumentsBody },
-  prefs: { title: 'Notification settings', icon: 'notifications-outline', Body: NotificationsSection },
+  prefs: { title: 'Notification settings', icon: 'notifications-outline', Body: DoctorNotifications },
   shared: { title: 'Shared With Me', icon: 'share-social-outline', Body: SharedWithMeSection },
   language: { title: 'Language', icon: 'language-outline', Body: LanguageSection },
+  region: { title: 'Region, time & currency', icon: 'globe-outline', Body: RegionSection },
   faq: { title: 'Frequently Asked Questions', icon: 'help-circle-outline', Body: FaqSection },
   support: { title: 'Contact & Support', icon: 'headset-outline', Body: ContactSection },
   legal: { title: 'Terms & Policies', icon: 'shield-checkmark-outline', Body: LegalSection },
@@ -63,6 +67,8 @@ type Item =
 const PRACTICE: Item[] = [
   { kind: 'route', route: 'Availability', title: 'Availability', hint: 'Working hours, days, fee, visit types', icon: 'time-outline', tone: 'orange' },
   { kind: 'route', route: 'Earnings', title: 'Earnings', hint: 'Today, this month and trends', icon: 'cash-outline', tone: 'green' },
+  { kind: 'route', route: 'Store', title: 'Store', hint: 'Shop pet supplies', icon: 'bag-handle-outline', tone: 'purple' },
+  { kind: 'route', route: 'Orders', title: 'My Orders', hint: 'Track and manage your orders', icon: 'receipt-outline', tone: 'blue' },
   // { kind: 'route', route: 'Prescriptions', title: 'Prescriptions', hint: "Everything you've issued", icon: 'document-text-outline', tone: 'purple' },
   // { kind: 'route', route: 'FollowUps', title: 'Follow-ups', hint: 'Pets due to come back', icon: 'repeat-outline', tone: 'blue' },
   // { kind: 'route', route: 'MedicalRecords', title: 'Medical records', hint: "Diagnoses and treatments you've written", icon: 'flask-outline', tone: 'pink' },
@@ -81,6 +87,7 @@ const ACCOUNT: Item[] = [
 const PREFS: Item[] = [
   page('prefs', 'Email, alerts, reminders', 'yellow'),
   page('language', 'Choose the language the app is shown in', 'blue'),
+  page('region', 'Country, time zone and currency', 'green'),
 ];
 // "Shared With Me" only appears once an owner has sent this doctor a collaboration request (pending or accepted) - same rule as the owner app
 const SHARING: Item[] = [page('shared', 'Pets owners shared with you', 'pink')];
@@ -262,9 +269,6 @@ export default function DoctorProfileScreen({ navigation, route }: any) {
                 <View className="flex-row flex-wrap gap-2">{todo.map((t) => <Chip key={t.key} tone="white" label={`+ ${t.label}`} onPress={() => setOpen(t.key)} />)}</View>
               </View>
             )}
-
-            {/* switch into the pets shared with this doctor (only when an owner shares pets) */}
-            <SwitchAccountCard />
 
             {group('Your practice', PRACTICE)}
             {/* {group('Inbox', INBOX)} */}

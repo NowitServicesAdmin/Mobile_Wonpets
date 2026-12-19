@@ -2,6 +2,7 @@ import { useLiveSync } from '../../context/LiveSyncContext';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 import { colors } from '../../theme';
 import { Button, Card, Chip, Empty, T, cn } from '../../components/ui';
 import { Avatar } from '../../components/Avatar';
@@ -9,13 +10,17 @@ import { Panel } from '../../components/doctor/DoctorUI';
 import { WonPetsAlert, toast } from '../../components/WonPetsAlert';
 import { useAuth } from '../../context/AuthContext';
 import { useManaged } from '../../context/ManagedContext';
+import { useChat } from '../../context/ChatContext';
+import CompletableRow from '../../components/dashboard/CompletableRow';
 import { errorMessage } from '../../services/api';
-import { SharedNote, SharedPet, SharedPrescription, SharedVaccination, managedService } from '../../services/managed.service';
+import { ManagedTask, SharedAppointment, SharedNote, SharedPet, SharedPrescription, SharedVaccination, managedService, todayIso } from '../../services/managed.service';
+import { canShared, progressOf, rowsForPet, sharedSummary, todaysVisitRows } from '../../utils/sharedAccess';
 import { formatIsoDate } from '../../utils/petAge';
+import CareActivitySheet from '../../components/care/CareActivitySheet';
 
 type Detail = { vaccinations: SharedVaccination[]; prescription: SharedPrescription | null; nextVisit: string | null; healthBadge?: string };
 type IconName = keyof typeof Ionicons.glyphMap;
-type TabKey = 'health' | 'notes' | 'owner';
+type TabKey = 'today' | 'health' | 'notes' | 'owner';
 
 // Each tab keeps a fixed-height body: anything longer scrolls inside the card, so the page itself barely moves.
 const HEALTH_MAX = 210;
@@ -40,12 +45,8 @@ function Tile({ icon, tint, bg, label, value }: { icon: IconName; tint: string; 
   );
 }
 
-function Segmented({ value, onChange }: { value: TabKey; onChange: (v: TabKey) => void }) {
-  const items: { k: TabKey; label: string; icon: IconName }[] = [
-    { k: 'health', label: 'Health', icon: 'heart-outline' },
-    { k: 'notes', label: 'Notes', icon: 'create-outline' },
-    { k: 'owner', label: 'Owner', icon: 'person-outline' },
-  ];
+type TabItem = { k: TabKey; label: string; icon: IconName };
+function Segmented({ value, onChange, items }: { value: TabKey; onChange: (v: TabKey) => void; items: TabItem[] }) {
   return (
     <View className="flex-row bg-primary-soft rounded-2xl p-1">
       {items.map((i) => {
@@ -128,21 +129,102 @@ function NotesBlock({ pet }: { pet: SharedPet }) {
   );
 }
 
-function HealthTab({ d }: { d: Detail }) {
+/** Today's Schedule of one shared pet: tick care tasks and doses off for the owner; today's visits show view-only (needs view_appointments). */
+function TodayBlock({ pet }: { pet: SharedPet }) {
+  const { accounts } = useManaged();
+  const { user } = useAuth();
+  // a doctor can add a care task to the owner's plan for this pet (web 1d: AddCareActivityForm with ownerId)
+  const canAdd = user?.role === 'doctor' && canShared(pet.permissions, 'view_pet_details');
+  const [adding, setAdding] = useState(false);
+  const account = accounts.find((a) => a.ownerId === pet.ownerId);
+  const [rows, setRows] = useState<(ManagedTask | ReturnType<typeof todaysVisitRows>[number])[] | null>(null);
+  const load = useCallback(async () => {
+    if (!account) { setRows([]); return; }
+    const [tasks, appts] = await Promise.all([
+      managedService.todaySchedule([account]).catch(() => [] as ManagedTask[]),
+      managedService.appointments([account]).catch(() => [] as SharedAppointment[]),
+    ]);
+    setRows([...tasks.filter((t) => t.petId === pet.id), ...todaysVisitRows(appts, pet.id, todayIso())]);
+  }, [account, pet.id]);
+  useEffect(() => { load(); }, [load]);
+
+  const complete = async (t: ManagedTask) => {
+    const mark = (status: ManagedTask['status']) => setRows((xs) => (xs ?? []).map((x) => (x.key === t.key ? { ...x, status } : x)));
+    mark('completed');
+    try { await managedService.completeTask(t); toast.success('Marked as done'); }
+    catch (e) { mark('upcoming'); toast.error(errorMessage(e, 'Could not update the task.')); }
+  };
+
+  if (rows === null) return <View className="py-4"><ActivityIndicator color={colors.primary} /></View>;
+  const list = rowsForPet(rows, pet.id);
+  const prog = progressOf(list);
+  const addTask = canAdd ? (
+    <>
+      <Pressable onPress={() => setAdding(true)} accessibilityRole="button" accessibilityLabel={`Add a care task for ${pet.name}`}
+        className="flex-row items-center justify-center gap-1.5 rounded-2xl border-[1.5px] border-dashed border-primary bg-primary-soft/50 py-2.5 active:opacity-80">
+        <Ionicons name="add-circle-outline" size={17} color={colors.primary} /><Text className="text-[13px] font-bold text-primary">Add task</Text>
+      </Pressable>
+      <CareActivitySheet visible={adding} onClose={() => setAdding(false)} pets={[{ id: pet.id, name: pet.name }]} defaultPetId={pet.id} ownerId={pet.ownerId} onSaved={() => load()} />
+    </>
+  ) : null;
+  if (!list.length) return <View className="gap-2"><View className="flex-row items-center justify-center gap-2 py-2"><Text className="text-lg">🎉</Text><Text className={T.small}>Nothing planned today.</Text></View>{addTask}</View>;
+  return (
+    <View className="gap-2">
+      {addTask}
+      <View className="flex-row items-center gap-2">
+        <View className="flex-1 h-1.5 bg-orange-100 rounded-full overflow-hidden"><View style={{ width: `${prog.pct}%` }} className="h-full bg-primary rounded-full" /></View>
+        <Text className="text-[11px] font-bold text-muted">{prog.done}/{prog.total} done · {prog.pct}%</Text>
+      </View>
+      <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={list.length > 3} style={{ maxHeight: HEALTH_MAX }}>
+        {list.map((t) => {
+          const isAppt = t.itemType === 'appointment';
+          const done = t.status === 'completed';
+          return (
+            <CompletableRow key={t.key} done={done} gap={6}>
+              <View style={{ height: 50 }} className={cn('flex-row items-center gap-2 rounded-2xl border px-2.5', done ? 'bg-white border-green-soft' : 'bg-cream border-line')}>
+                <View className={cn('w-9 h-9 rounded-xl items-center justify-center', isAppt ? 'bg-blue-soft' : t.itemType === 'medicine' ? 'bg-purple-soft' : 'bg-green-soft')}>
+                  <Ionicons name={isAppt ? 'medkit-outline' : t.itemType === 'medicine' ? 'medical-outline' : 'calendar-outline'} size={17} color={isAppt ? colors.blue : t.itemType === 'medicine' ? colors.purple : colors.green} />
+                </View>
+                <View className="flex-1">
+                  <Text numberOfLines={1} className={cn('text-[13px] font-extrabold', done ? 'line-through text-muted' : 'text-ink')}>{t.title}</Text>
+                  <Text numberOfLines={1} className="text-[11px] text-muted"><Text className="font-bold text-primary">{t.time}</Text>{t.description ? `  ·  ${t.description}` : ''}</Text>
+                </View>
+                {isAppt ? (
+                  <View className="bg-blue-soft px-2 py-1 rounded-full"><Text className="text-[10px] font-bold text-blue">{t.apptStatus || 'Confirmed'}</Text></View>
+                ) : done ? (
+                  <View className="w-8 h-8 rounded-full bg-green-soft items-center justify-center"><Ionicons name="checkmark" size={17} color={colors.green} /></View>
+                ) : (
+                  <Pressable onPress={() => complete(t as ManagedTask)} accessibilityRole="button" accessibilityLabel={`Mark ${t.title} complete`} className="w-8 h-8 rounded-full bg-primary items-center justify-center active:opacity-80">
+                    <Ionicons name="checkmark" size={18} color="#fff" />
+                  </Pressable>
+                )}
+              </View>
+            </CompletableRow>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+function HealthTab({ d, pet }: { d: Detail; pet: SharedPet }) {
   const rx = d.prescription;
   const nextDue = d.vaccinations.map((v) => v.nextDue).filter(Boolean).sort()[0];
   const unwell = !!d.healthBadge && d.healthBadge !== 'Healthy';
+  const seeVisits = canShared(pet.permissions, 'view_appointments');
+  const seeRx = canShared(pet.permissions, 'view_prescriptions');
+  const seeRecords = canShared(pet.permissions, 'view_medical_records');
   return (
     <View className="gap-2.5">
       <View className="flex-row gap-2">
-        <Tile icon="calendar-outline" tint={colors.blue} bg="bg-blue-soft" label="Next visit" value={d.nextVisit ? formatIsoDate(d.nextVisit) : 'None'} />
-        <Tile icon="shield-checkmark-outline" tint={colors.green} bg="bg-green-soft" label="Vaccines" value={`${d.vaccinations.length} on record`} />
+        {seeVisits && <Tile icon="calendar-outline" tint={colors.blue} bg="bg-blue-soft" label="Next visit" value={d.nextVisit ? formatIsoDate(d.nextVisit) : 'None'} />}
+        {seeRecords && <Tile icon="shield-checkmark-outline" tint={colors.green} bg="bg-green-soft" label="Vaccines" value={`${d.vaccinations.length} on record`} />}
         <Tile icon="heart-outline" tint={unwell ? colors.red : colors.primary} bg={unwell ? 'bg-red-soft' : 'bg-primary-soft'} label="Health" value={d.healthBadge || '—'} />
       </View>
 
       {/* prescription + vaccinations share one bounded, scrollable area */}
       <ScrollView nestedScrollEnabled showsVerticalScrollIndicator style={{ maxHeight: HEALTH_MAX }} contentContainerClassName="gap-3">
-        <Block icon="document-text-outline" title="Latest prescription">
+        {seeRx && <Block icon="document-text-outline" title="Latest prescription">
           {!rx ? <Text className={T.small}>No prescription yet.</Text> : (
             <View className="rounded-2xl bg-purple-soft/40 border border-purple/20 p-2.5 gap-1">
               {!!rx.diagnosis && <Text className="text-[14px] font-bold text-ink">{rx.diagnosis}</Text>}
@@ -157,9 +239,9 @@ function HealthTab({ d }: { d: Detail }) {
               {!!rx.followUpDate && <Chip label={`Follow-up ${formatIsoDate(rx.followUpDate)}`} tone="purple" className="px-2.5 py-0.5" />}
             </View>
           )}
-        </Block>
+        </Block>}
 
-        <Block icon="shield-checkmark-outline" title={nextDue && d.vaccinations.length > 0 ? `Vaccinations · next due ${formatIsoDate(nextDue)}` : 'Vaccinations'}>
+        {seeRecords && <Block icon="shield-checkmark-outline" title={nextDue && d.vaccinations.length > 0 ? `Vaccinations · next due ${formatIsoDate(nextDue)}` : 'Vaccinations'}>
           {d.vaccinations.length === 0 && <Text className={T.small}>No vaccination records.</Text>}
           {d.vaccinations.map((v) => (
             <View key={v.id} className="flex-row items-center gap-2 rounded-xl border border-line bg-white p-2">
@@ -168,20 +250,29 @@ function HealthTab({ d }: { d: Detail }) {
               {!!v.nextDue && <Chip label={`Due ${formatIsoDate(v.nextDue)}`} tone="yellow" className="px-2 py-0.5" />}
             </View>
           ))}
-        </Block>
+        </Block>}
       </ScrollView>
     </View>
   );
 }
 
 function OwnerTab({ pet }: { pet: SharedPet }) {
+  const navigation = useNavigation<any>();
+  const { startConversation } = useChat();
   const hasContact = !!(pet.ownerPhone || pet.ownerEmail);
+  const chat = async () => {
+    const id = await startConversation('collab', pet.ownerId);
+    if (id) navigation.navigate('ChatThread', { conversationId: id });
+  };
   return (
     <View className="gap-2.5">
       <View className="flex-row items-center gap-2.5 rounded-2xl bg-cream border border-line p-2.5">
         <View className="w-10 h-10 rounded-full bg-primary-soft items-center justify-center"><Ionicons name="person" size={18} color={colors.primary} /></View>
         <View className="flex-1"><Text numberOfLines={1} className="text-[14px] font-bold text-ink">{pet.ownerName}</Text><Text className={T.small}>Pet owner</Text></View>
       </View>
+      <Pressable onPress={chat} accessibilityRole="button" accessibilityLabel="Chat with owner" className="flex-row items-center justify-center gap-2 rounded-2xl bg-primary-soft border border-primary py-2.5 active:opacity-80">
+        <Ionicons name="chatbubble-ellipses-outline" size={15} color={colors.primary} /><Text className="text-primary font-extrabold text-[13px]">Chat with {pet.ownerName}</Text>
+      </Pressable>
       {hasContact && (
         <View className="flex-row gap-2">
           {!!pet.ownerPhone && (
@@ -207,11 +298,11 @@ function OwnerTab({ pet }: { pet: SharedPet }) {
 function PetDetail({ pet }: { pet: SharedPet }) {
   const [d, setD] = useState<Detail | null>(null);
   const [failed, setFailed] = useState(false);
-  const [tab, setTab] = useState<TabKey>('health');
+  const [tab, setTab] = useState<TabKey>('today');
 
   useEffect(() => {
     let off = false;
-    Promise.all([managedService.vaccinations(pet.id, pet.ownerId).catch(() => []), managedService.petDetail(pet.id, pet.ownerId)])
+    Promise.all([canShared(pet.permissions, 'view_medical_records') ? managedService.vaccinations(pet.id, pet.ownerId).catch(() => []) : Promise.resolve([] as SharedVaccination[]), managedService.petDetail(pet.id, pet.ownerId)])
       .then(([vaccinations, detail]) => { if (!off) setD({ vaccinations, ...detail }); })
       .catch(() => { if (!off) setFailed(true); });
     return () => { off = true; };
@@ -220,22 +311,31 @@ function PetDetail({ pet }: { pet: SharedPet }) {
   if (failed) return <Text className={cn(T.small, 'pt-3')}>Could not load details. Pull down to refresh and try again.</Text>;
   if (!d) return <View className="py-6"><ActivityIndicator color={colors.primary} /></View>;
 
+  const items: TabItem[] = [
+    { k: 'today', label: 'Today', icon: 'calendar-outline' },
+    ...(canShared(pet.permissions, 'view_appointments') || canShared(pet.permissions, 'view_prescriptions') || canShared(pet.permissions, 'view_medical_records') ? [{ k: 'health' as TabKey, label: 'Health', icon: 'heart-outline' as IconName }] : []),
+    { k: 'notes', label: 'Notes', icon: 'create-outline' },
+    { k: 'owner', label: 'Owner', icon: 'person-outline' },
+  ];
   return (
     <View className="gap-2.5 pt-3 mt-3 border-t border-line">
-      <Segmented value={tab} onChange={setTab} />
-      {tab === 'health' && <HealthTab d={d} />}
+      <Segmented value={tab} onChange={setTab} items={items} />
+      {tab === 'today' && <TodayBlock pet={pet} />}
+      {tab === 'health' && <HealthTab d={d} pet={pet} />}
       {tab === 'notes' && <NotesBlock pet={pet} />}
       {tab === 'owner' && <OwnerTab pet={pet} />}
     </View>
   );
 }
 
-/** Pets shared with you: pick one from the strip, then its health records, notes and owner contact sit in a single compact card. */
-export default function SharedPetsScreen() {
+/** Pets shared with you (inside your own user / doctor pages, like the web Shared Pets page): pick one from the strip, then its health records, notes and owner contact sit in a single compact card. */
+export default function SharedPetsScreen({ route }: any) {
   const { accounts } = useManaged();
   const [pets, setPets] = useState<SharedPet[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selId, setSelId] = useState<string | null>(null);
+  // opened from a shared pet card / notification / search result with { petId } -> start on that pet
+  const [selId, setSelId] = useState<string | null>(route?.params?.petId ?? null);
+  useEffect(() => { if (route?.params?.petId) setSelId(route.params.petId); }, [route?.params?.petId]);
   const [nonce, setNonce] = useState(0); // bumping it re-mounts the open detail so a pull-to-refresh reloads it too
 
   const load = useCallback(async () => {
@@ -254,6 +354,16 @@ export default function SharedPetsScreen() {
 
   const pet = pets.find((p) => p.id === selId) ?? pets[0] ?? null;
   const ownerCount = new Set(pets.map((p) => p.ownerId)).size;
+
+  const toggleMissing = async (p: SharedPet) => {
+    const r = await WonPetsAlert.confirm(p.isMissing ? `Mark ${p.name} as found?` : `Report ${p.name} missing?`, p.isMissing ? 'The missing alert on the pet profile will be removed.' : `${p.ownerName} is told and the QR page of ${p.name} shows their contact details.`, { confirmText: p.isMissing ? 'Mark as found' : 'Report missing', cancelText: 'Cancel' });
+    if (!r.isConfirmed) return;
+    try {
+      const res = await managedService.toggleMissing(p.id, p.ownerId);
+      setPets((xs) => xs.map((x) => (x.id === p.id && x.ownerId === p.ownerId ? { ...x, isMissing: res.isMissing, missingSince: res.missingSince } : x)));
+      toast.success(res.isMissing ? 'Pet reported missing' : 'Marked as found');
+    } catch (e) { toast.error(errorMessage(e, 'Unable to update missing status.')); }
+  };
 
   return (
     <ScrollView className="flex-1 bg-cream" contentContainerClassName="p-3.5 gap-3 pb-8" refreshControl={<RefreshControl refreshing={loading && pets.length > 0} onRefresh={load} tintColor={colors.primary} />}>
@@ -297,11 +407,15 @@ export default function SharedPetsScreen() {
                 </View>
               </View>
             </View>
+            <Pressable onPress={() => toggleMissing(pet)} accessibilityRole="button" className={cn('flex-row items-center justify-center gap-2 rounded-2xl border py-2 mt-3 active:opacity-80', pet.isMissing ? 'border-green bg-green-soft' : 'border-red bg-red-soft')}>
+              <Ionicons name={pet.isMissing ? 'checkmark-circle-outline' : 'alert-circle-outline'} size={16} color={pet.isMissing ? colors.green : colors.red} />
+              <Text className={cn('text-[13px] font-extrabold', pet.isMissing ? 'text-green' : 'text-red')}>{pet.isMissing ? 'Mark as found' : 'Report missing'}</Text>
+            </Pressable>
             <PetDetail key={`${pet.id}-${nonce}`} pet={pet} />
           </Panel>
 
           <Text className="text-[11px] text-muted text-center">
-            {pets.length} {pets.length === 1 ? 'pet' : 'pets'} shared by {ownerCount} {ownerCount === 1 ? 'owner' : 'owners'} · view only
+            {sharedSummary(pets.length, ownerCount)} · view only
           </Text>
         </>
       )}

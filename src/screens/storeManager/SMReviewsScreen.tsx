@@ -19,7 +19,7 @@ const Stars = ({ value }: { value: number }) => (
 );
 
 /** Reviews (web ReviewsPage): four stat cards, search, and each review with Approve / Reject while it is pending. */
-export default function SMReviewsScreen() {
+export default function SMReviewsScreen({ navigation }: any) {
   const { tick } = useStoreManager();
   const q = useRemote(() => smService.reviews(), [], tick);
   const [search, setSearch] = useState('');
@@ -70,7 +70,11 @@ export default function SMReviewsScreen() {
             <View className="w-9 h-9 rounded-full bg-orange-100 items-center justify-center"><Text className="text-primary font-bold">{(r.customer.charAt(0) || 'U').toUpperCase()}</Text></View>
             <View className="flex-1">
               <Text className="font-bold text-ink text-[13.5px]" numberOfLines={1}>{r.customer}</Text>
-              <Text className="text-[11.5px] text-primary" numberOfLines={1}>{r.product}</Text>
+              {r.productId
+                ? <Pressable onPress={() => navigation.navigate('SMProducts', { viewProductId: r.productId })} accessibilityRole="link" accessibilityLabel={`View product ${r.product}`} className="flex-row items-center gap-1">
+                    <Text className="text-[11.5px] text-primary font-semibold flex-shrink" numberOfLines={1}>{r.product}</Text><Ionicons name="open-outline" size={11} color={colors.primary} />
+                  </Pressable>
+                : <Text className="text-[11.5px] text-muted" numberOfLines={1}>Product deleted</Text>}
             </View>
             <Badge label={r.status} tone={r.status === 'Approved' ? 'green' : r.status === 'Rejected' ? 'red' : 'orange'} />
           </View>

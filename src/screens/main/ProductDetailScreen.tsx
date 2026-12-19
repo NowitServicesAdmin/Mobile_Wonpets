@@ -14,25 +14,26 @@ import { productsService } from '../../services/store.service';
 import { errorMessage } from '../../services/api';
 import { ProductDetailSkeleton } from '../../components/Skeletons';
 import PetContactSheet from '../../components/store/PetContactSheet';
-import { describeOffer } from '../../utils/orders';
+import { describeOffer, inr } from '../../utils/orders';
 import { Suggestion, useSuggestions } from '../../hooks/useSuggestions';
 import SuggestionDropdown from '../../components/common/SuggestionDropdown';
 import StoreHeader from '../../components/store/StoreHeader';
+import { useAuth } from '../../context/AuthContext';
 
 const tabs = ['Details', 'Description', 'Reviews', 'Q&A'] as const;
 type Tab = (typeof tabs)[number];
-const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
 /** Shared store header (back / cart, live store search with suggestions, deliver-to). Suggestions are store products only. */
 function ProductHeader({ navigation, cartCount }: { navigation: any; cartCount: number }) {
   const [q, setQ] = useState('');
+  const isDoctor = useAuth().user?.role === 'doctor';
   const sg = useSuggestions(q, async (term): Promise<Suggestion[]> => {
     const r = await productsService.list({ page: 1, limit: 5, search: term });
     return r.items.map((x) => ({ id: x.id, title: x.name, subtitle: inr(x.price), image: x.image, emoji: x.emoji }));
   });
   const pick = (x: Suggestion) => { sg.hide(); Keyboard.dismiss(); setQ(''); navigation.push('ProductDetail', { id: x.id }); };
   // full results live on the Store tab
-  const seeAll = () => { sg.hide(); Keyboard.dismiss(); const term = q.trim(); setQ(''); navigation.navigate('Main', { screen: 'Store', params: { q: term } }); };
+  const seeAll = () => { sg.hide(); Keyboard.dismiss(); const term = q.trim(); setQ(''); navigation.navigate(isDoctor ? 'Store' : 'Main', isDoctor ? { q: term } : { screen: 'Store', params: { q: term } }); };
   return (
     <StoreHeader
       navigation={navigation}
@@ -48,7 +49,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
   const [p, setP] = useState<Product | null>(null);
   const [related, setRelated] = useState<Product[]>([]);
   const [error, setError] = useState('');
-  const { addToCart, wishlist, toggleWishlist, cartCount, offers } = useCart();
+  const { addToCart, wishlist, toggleWishlist, cartCount, offers, cartItems } = useCart();
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState<'cart' | 'buy' | ''>('');
   const [contactOpen, setContactOpen] = useState(false);
@@ -60,7 +61,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
   const tabsY = useRef(0);
 
   useEffect(() => {
-    setP(null); setError(''); setQty(1); setImgIdx(0); setTab('Details');
+    setP(null); setError(''); setQty(1); setImgIdx(0); setTab(route.params?.tab === 'Reviews' ? 'Reviews' : 'Details'); // "Write a review" from an order opens Reviews
     productsService.get(route.params.id).then((r) => { setP(r.product); setRelated(r.related); }, (e) => setError(errorMessage(e)));
   }, [route.params.id]);
 
@@ -82,6 +83,8 @@ export default function ProductDetailScreen({ route, navigation }: any) {
   const imgW = width - 32; // framed card with 16px margins
   const imgH = Math.min(250, Math.round(imgW * 0.62)); // short image keeps price + buttons on the first screen
   const liked = wishlist.includes(p.id);
+  const inCart = cartItems.some((l) => l.product.id === p.id);
+  const maxQty = Math.min(Math.max(p.stock, 1), 10); // web buy box caps the picker at 10
 
   const openTab = (t: Tab) => {
     setTab(t);
@@ -97,6 +100,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
   // Buy Now: put it in the cart, then go straight to checkout
   const buyNow = async () => {
     if (busy) return;
+    if (inCart) return navigation.navigate('Checkout'); // already in the cart: don't add it twice
     setBusy('buy');
     const ok = await addToCart(p.id, qty);
     setBusy('');
@@ -159,6 +163,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
           <Text className="text-xs text-muted">Inclusive of all taxes</Text>
           <Text className={cn('font-bold mt-1', inStock ? 'text-green' : 'text-red')}>{inStock ? (p.stock <= 10 ? `Only ${p.stock} left in stock` : 'In stock') : 'Out of stock'}</Text>
           <Text className="text-[13px] text-muted">Sold by <Text className="font-bold text-primary-dark">{p.source}</Text></Text>
+          {!isPet && <Text className="text-[13px] text-muted">Delivered by the store</Text>}
         </View>
 
         {/* offers (only when the store really has coupons) */}
@@ -234,16 +239,16 @@ export default function ProductDetailScreen({ route, navigation }: any) {
           <Button title="Contact the store to buy" className="flex-1" icon={<Ionicons name="call-outline" size={18} color="#fff" />} onPress={() => setContactOpen(true)} />
         ) : (
           <>
-            <View className="flex-row items-center gap-2 border-[1.5px] border-line rounded-2xl px-2.5 h-[50px]">
+            {!inCart && <View className="flex-row items-center gap-2 border-[1.5px] border-line rounded-2xl px-2.5 h-[50px]">
               <Pressable hitSlop={6} disabled={qty <= 1} onPress={() => setQty(qty - 1)} accessibilityLabel="Decrease quantity"><Ionicons name="remove" size={20} color={qty <= 1 ? '#C9BFB5' : colors.primary} /></Pressable>
               <Text className="text-base font-extrabold w-10 text-center">{qty}</Text>
-              <Pressable hitSlop={6} disabled={qty >= p.stock} onPress={() => setQty(Math.min(Math.max(p.stock, 1), qty + 1))} accessibilityLabel="Increase quantity"><Ionicons name="add" size={20} color={qty >= p.stock ? '#C9BFB5' : colors.primary} /></Pressable>
-            </View>
-            <Pressable disabled={!!busy || !inStock} onPress={add} className={cn('flex-1 h-[50px] flex-row items-center justify-center gap-1.5 rounded-2xl border-[1.5px] border-primary bg-primary-soft active:opacity-80', (!!busy || !inStock) && 'opacity-50')}>
+              <Pressable hitSlop={6} disabled={qty >= maxQty} onPress={() => setQty(Math.min(maxQty, qty + 1))} accessibilityLabel="Increase quantity"><Ionicons name="add" size={20} color={qty >= maxQty ? '#C9BFB5' : colors.primary} /></Pressable>
+            </View>}
+            <Pressable disabled={!!busy || (!inStock && !inCart)} onPress={inCart ? () => navigation.navigate('Cart') : add} className={cn('flex-1 h-[50px] flex-row items-center justify-center gap-1.5 rounded-2xl border-[1.5px] border-primary bg-primary-soft active:opacity-80', (!!busy || (!inStock && !inCart)) && 'opacity-50')}>
               {busy === 'cart' ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="cart-outline" size={18} color={colors.primary} />}
-              <Text className="font-bold text-primary-dark" numberOfLines={1}>Add to Cart</Text>
+              <Text className="font-bold text-primary-dark" numberOfLines={1}>{inCart ? 'Go to Cart' : 'Add to Cart'}</Text>
             </Pressable>
-            <Pressable disabled={!!busy || !inStock} onPress={buyNow} className={cn('flex-1 h-[50px] flex-row items-center justify-center gap-1.5 rounded-2xl bg-primary active:opacity-80', (!!busy || !inStock) && 'opacity-50')}>
+            <Pressable disabled={!!busy || (!inStock && !inCart)} onPress={buyNow} className={cn('flex-1 h-[50px] flex-row items-center justify-center gap-1.5 rounded-2xl bg-primary active:opacity-80', (!!busy || (!inStock && !inCart)) && 'opacity-50')}>
               {busy === 'buy' ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="flash" size={18} color="#fff" />}
               <Text className="font-bold text-white" numberOfLines={1}>Buy Now</Text>
             </Pressable>

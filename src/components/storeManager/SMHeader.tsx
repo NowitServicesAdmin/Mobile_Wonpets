@@ -3,7 +3,6 @@ import { Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import TopBar from '../common/TopBar';
-import { useAccountSwitch } from '../common/useAccountSwitch';
 import { colors } from '../../theme';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
@@ -16,7 +15,6 @@ export default function SMHeader() {
   const { user } = useAuth();
   const { info } = useSettings();
   const { unread } = useStoreManager();
-  const { avatarProps, sheet } = useAccountSwitch(() => nav.navigate('SMProfile'), 'Open profile');
   const first = (user?.name ?? 'there').trim().split(' ')[0];
   const store = info.storeName?.trim();
 
@@ -24,7 +22,8 @@ export default function SMHeader() {
     <>
       <TopBar
         image={user?.profileImage} emoji="🏪"
-        {...avatarProps}
+        onAvatarPress={() => nav.navigate('SMProfile')}
+        avatarLabel="Open profile"
         title={`Hello, ${first} 👋`}
         subtitle={
           <View className="flex-row items-center gap-1.5 mt-0.5">
@@ -38,7 +37,6 @@ export default function SMHeader() {
           { icon: 'notifications-outline', label: 'Notifications', onPress: () => nav.navigate('Notifications'), badge: unread },
         ]}
       />
-      {sheet}
     </>
   );
 }

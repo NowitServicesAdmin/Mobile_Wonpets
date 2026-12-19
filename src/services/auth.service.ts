@@ -17,6 +17,11 @@ export type ApiUser = {
   isSubscribed?: boolean;
   subscriptionPlan?: string;
   createdAt?: string;
+  /** region settings (Settings > Profile > Region) */
+  country?: string;
+  timeZone?: string;
+  currency?: string;
+  regionSource?: 'auto' | 'manual';
 };
 export type Session = { token: string; user: ApiUser; restored?: boolean };
 

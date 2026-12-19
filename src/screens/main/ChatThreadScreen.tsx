@@ -22,7 +22,7 @@ export default function ChatThreadScreen({ route, navigation }: any) {
   const list = conv ? messages[conv.id] ?? [] : [];
   const isTyping = !!conv && !!typing[conv.id];
 
-  const [text, setText] = useState('');
+  const [text, setText] = useState<string>(route.params.draft ?? ''); // draft: e.g. an offer from the listing page
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [menu, setMenu] = useState<ChatMessage | null>(null);
   const ref = useRef<FlatList<Row>>(null);

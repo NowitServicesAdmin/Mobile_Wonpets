@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
@@ -12,12 +12,19 @@ import { useRemote } from '../../hooks/useRemote';
 import { errorMessage } from '../../services/api';
 import { SMOffer, smService } from '../../services/storeManager.service';
 import { useStoreManager } from '../../context/StoreManagerContext';
+import { useSettings } from '../../context/SettingsContext';
+import { lockFor } from '../../utils/planLimits';
+import { promptUpgrade } from '../../components/storeManager/SMUI';
 
 export const THEME_COLORS: Record<string, string> = { orange: '#F97316', blue: '#3B82F6', green: '#22C55E', yellow: '#EAB308', red: '#EF4444', violet: '#8B5CF6' };
 
 /** Coupons & Offers (web OffersPage): every coupon with its period, usage and an on/off switch. */
 export default function SMOffersScreen({ navigation }: any) {
   const { tick } = useStoreManager();
+  // plan caps (web usePlanLimits): usage changes after every add / delete, so re-read on each sync
+  const { limits, refreshSubscription } = useSettings();
+  useEffect(() => { refreshSubscription().catch(() => {}); }, [tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const offerLock = lockFor(limits, 'maxOffers');
   const q = useRemote(async () => {
     const [offers, stats] = await Promise.all([smService.offers(), smService.offerStats().catch(() => null)]);
     return { offers, stats };
@@ -67,8 +74,8 @@ export default function SMOffersScreen({ navigation }: any) {
             <SMStatGrid stats={stats} />
             <View className="flex-row items-center gap-2">
               <View className="flex-1"><SearchBar value={search} onChangeText={setSearch} placeholder="Search coupons..." /></View>
-              <Pressable onPress={() => navigation.navigate('SMOfferForm')} accessibilityRole="button" accessibilityLabel="Create Coupon" className="flex-row items-center gap-1 bg-primary rounded-xl px-3 h-11 active:opacity-80">
-                <Ionicons name="add" size={17} color="#fff" /><Text className="text-white font-extrabold text-[12.5px]">Create</Text>
+              <Pressable onPress={() => (offerLock.locked ? promptUpgrade(offerLock, navigation) : navigation.navigate('SMOfferForm'))} accessibilityRole="button" accessibilityLabel={offerLock.locked ? 'Create Coupon (plan limit reached)' : 'Create Coupon'} className={cn('flex-row items-center gap-1 rounded-xl px-3 h-11 active:opacity-80', offerLock.locked ? 'bg-gray-400' : 'bg-primary')}>
+                <Ionicons name={offerLock.locked ? 'lock-closed' : 'add'} size={17} color="#fff" /><Text className="text-white font-extrabold text-[12.5px]">Create</Text>
               </Pressable>
             </View>
           </View>

@@ -48,6 +48,7 @@ function mapRecord(r: any, petId: string): MedicalRecord {
   return {
     id: String(r._id),
     petId,
+    appointmentId: r.appointmentId ? String(r.appointmentId._id || r.appointmentId) : undefined,
     visitDate: day(r.visitDate) || '',
     diagnosis: r.diagnosis || '',
     treatment: r.treatment || undefined,
@@ -68,7 +69,8 @@ function mapVaccination(v: any, petId: string): Vaccination {
     name: v.vaccineName || 'Vaccine',
     givenOn: day(v.vaccinationDate) || '',
     nextDue: day(v.nextDueDate),
-    vet: v.veterinarian || undefined,
+    // the API now sends the vet as a populated { _id, name, profileImage } object (older records: a plain string)
+    vet: typeof v.veterinarian === 'object' ? (v.veterinarian?.name ? withDr(v.veterinarian.name) : undefined) : v.veterinarian || undefined,
     doseNumber: v.doseNumber || undefined,
     notes: v.notes || undefined,
   };

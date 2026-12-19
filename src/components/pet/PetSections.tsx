@@ -6,6 +6,7 @@ import { Card, Chip, Tone, T, cn } from '../ui';
 import type { Appointment } from '../../data/mock';
 import { MedicalRecord, PetNote, Prescription, Vaccination, vaccineStatus } from '../../data/petRecords';
 import { formatIsoDate } from '../../utils/petAge';
+import { PrescriptionView, prescriptionService } from '../../services/appointments.service';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -115,7 +116,14 @@ export function AppointmentsCard({ appointments, onOpen }: { appointments: Appoi
 
 const fileIcon: Record<string, [IconName, string]> = { image: ['image', colors.blue], pdf: ['document-text', colors.red], file: ['document', colors.muted] };
 
-export function MedicalRecordsCard({ records, loading }: { records: MedicalRecord[]; loading?: boolean }) {
+export function MedicalRecordsCard({ records, loading, onOpenAppointment }: { records: MedicalRecord[]; loading?: boolean; onOpenAppointment?: (appointmentId: string) => void }) {
+  // appointmentId -> prescription (undefined = loading, null = the vet wrote none); loaded the first time a record opens, as on web
+  const [rx, setRx] = useState<Record<string, PrescriptionView | null | undefined>>({});
+  const loadRx = (appointmentId?: string) => {
+    if (!appointmentId || appointmentId in rx) return;
+    setRx((m) => ({ ...m, [appointmentId]: undefined }));
+    prescriptionService.byAppointment(appointmentId).then((p) => setRx((m) => ({ ...m, [appointmentId]: p })), () => setRx((m) => ({ ...m, [appointmentId]: null })));
+  };
   // undefined = "not touched yet" -> the newest record is open by default; null = user closed it
   const [open, setOpen] = useState<string | null | undefined>(undefined);
   const openId = open === undefined ? records[0]?.id : open;
@@ -125,7 +133,7 @@ export function MedicalRecordsCard({ records, loading }: { records: MedicalRecor
         const isOpen = openId === r.id;
         return (
           <View key={r.id} className={cn('rounded-2xl border overflow-hidden', isOpen ? 'border-blue/30' : 'border-line')}>
-            <Pressable onPress={() => setOpen(isOpen ? null : r.id)} accessibilityRole="button" accessibilityState={{ expanded: isOpen }} className="flex-row items-center gap-3 px-3 py-2.5 active:bg-cream">
+            <Pressable onPress={() => { setOpen(isOpen ? null : r.id); if (!isOpen) loadRx(r.appointmentId); }} accessibilityRole="button" accessibilityState={{ expanded: isOpen }} className="flex-row items-center gap-3 px-3 py-2.5 active:bg-cream">
               <View className="w-9 h-9 rounded-full bg-blue-soft items-center justify-center"><Ionicons name="document-text-outline" size={17} color={colors.blue} /></View>
               <View className="flex-1 gap-0.5">
                 <Text maxFontSizeMultiplier={1.15} className={T.h3}>{formatIsoDate(r.visitDate)}</Text>
@@ -139,6 +147,19 @@ export function MedicalRecordsCard({ records, loading }: { records: MedicalRecor
                 {!!r.diagnosis && <View className="bg-blue-soft/50 rounded-xl p-3"><Text className="text-[11px] font-bold text-blue uppercase mb-1">Diagnosis</Text><Text className="text-sm text-ink leading-5">{r.diagnosis}</Text></View>}
                 {!!r.treatment && <View className="bg-green-soft/60 rounded-xl p-3"><Text className="text-[11px] font-bold text-green uppercase mb-1">Treatment</Text><Text className="text-sm text-ink leading-5">{r.treatment}</Text></View>}
                 {!!r.notes && <View className="bg-cream rounded-xl p-3"><Text className="text-[11px] font-bold text-muted uppercase mb-1">Notes</Text><Text className="text-sm text-ink leading-5">{r.notes}</Text></View>}
+                {!!r.appointmentId && (
+                  <View className="bg-purple-soft/40 rounded-xl p-3 gap-1.5">
+                    <View className="flex-row items-center justify-between"><Text className="text-[11px] font-bold text-purple uppercase">Prescription</Text>{!!onOpenAppointment && <Pressable onPress={() => onOpenAppointment(r.appointmentId!)} hitSlop={8}><Text className="text-[11px] font-bold text-purple">View appointment</Text></Pressable>}</View>
+                    {!(r.appointmentId in rx) || rx[r.appointmentId] === undefined ? <Text className={T.small}>Loading prescription…</Text> : rx[r.appointmentId] === null ? <Text className={T.small}>No prescription for this appointment.</Text> : (
+                      <>
+                        {!!rx[r.appointmentId]!.symptoms && <Text className="text-sm text-ink"><Text className="font-bold">Symptoms: </Text>{rx[r.appointmentId]!.symptoms}</Text>}
+                        {rx[r.appointmentId]!.medicines.map((m, i) => <View key={`${m.name}-${i}`} className="bg-white rounded-lg px-2.5 py-2"><Text className="text-xs font-bold text-ink">{m.name}</Text><Text className={T.small}>{[m.dosage, m.frequency, m.duration].filter(Boolean).join(' · ') || '—'}</Text></View>)}
+                        {!!rx[r.appointmentId]!.advice && <Text className="text-sm text-ink"><Text className="font-bold">Instructions: </Text>{rx[r.appointmentId]!.advice}</Text>}
+                        {!!rx[r.appointmentId]!.followUpDate && <Text className="text-sm text-ink"><Text className="font-bold">Follow-up: </Text>{formatIsoDate(rx[r.appointmentId]!.followUpDate)}</Text>}
+                      </>
+                    )}
+                  </View>
+                )}
                 {!!r.files?.length && (
                   <View className="gap-1.5">
                     <Text className="text-[11px] font-bold text-primary uppercase">Attached files</Text>

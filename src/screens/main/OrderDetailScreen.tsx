@@ -7,13 +7,44 @@ import { Button, Card, Chip, Empty, T } from '../../components/ui';
 import { OrderDetailSkeleton } from '../../components/Skeletons';
 import OrderTimeline from '../../components/store/OrderTimeline';
 import ShipmentTracking from '../../components/store/ShipmentTracking';
+import * as Sharing from 'expo-sharing';
 import { ordersService } from '../../services/store.service';
 import { useCart } from '../../context/CartContext';
 import { fmtDateTime, inr, statusTone } from '../../utils/orders';
+import { toast } from '../../components/WonPetsAlert';
+import { errorMessage } from '../../services/api';
 
 export default function OrderDetailScreen({ route, navigation }: any) {
-  const { orders, upsertOrder } = useCart();
+  const { orders, upsertOrder, refreshCart } = useCart();
+  const [reordering, setReordering] = useState(false);
+  const buyAgain = async () => {
+    if (reordering) return;
+    setReordering(true);
+    try { toast.success(await ordersService.reorder(route.params.id)); await refreshCart(); navigation.navigate('Cart'); }
+    catch (e) { toast.error(errorMessage(e, 'Unable to reorder.')); }
+    finally { setReordering(false); }
+  };
   const order = orders.find((o) => o.id === route.params.id);
+  const [emailing, setEmailing] = useState(false);
+  const emailInvoice = async () => {
+    setEmailing(true);
+    try { toast.success(await ordersService.emailInvoice(route.params.id)); } catch (e) { toast.error(errorMessage(e, 'Could not send the invoice.')); } finally { setEmailing(false); }
+  };
+  // Invoice PDF: download, then the share sheet lets the owner save it to Files / Drive, print or send it
+  const [downloading, setDownloading] = useState(false);
+  const downloadInvoice = async () => {
+    if (!order || downloading) return;
+    setDownloading(true);
+    try {
+      const uri = await ordersService.downloadInvoice(order.id, order.orderNo);
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'Save or share invoice' });
+      else toast.success('Invoice downloaded');
+    } catch (e) {
+      toast.error(errorMessage(e, "Couldn't download the invoice. Please try again."));
+    } finally {
+      setDownloading(false);
+    }
+  };
   const [fetched, setFetched] = useState(false);
   const { tick } = useLiveSync();
 
@@ -39,6 +70,21 @@ export default function OrderDetailScreen({ route, navigation }: any) {
       <Card className="gap-1.5">
         <View className="flex-row justify-between items-center"><Text className={T.h1}>{order.orderNo ?? order.id}</Text><Chip label={order.status} tone={statusTone[order.status]} /></View>
         <Text className={T.small}>Placed on {fmtDateTime(order.createdAt)}</Text>
+        {order.status !== 'Cancelled' && (
+          <View className="flex-row gap-2 mt-2">
+            <Button className="flex-1" variant="outline" disabled={downloading} title={downloading ? 'Preparing…' : 'Invoice'} icon={<Ionicons name="download-outline" size={17} color={colors.primary} />} onPress={downloadInvoice} />
+            <Button className="flex-1" variant="outline" disabled={emailing} title={emailing ? 'Sending…' : 'Email invoice'} icon={<Ionicons name="mail-outline" size={17} color={colors.primary} />} onPress={emailInvoice} />
+          </View>
+        )}
+        {/* web OrderCard: Buy again (delivered / cancelled) and Write a review (delivered) */}
+        {(order.status === 'Delivered' || order.status === 'Cancelled') && (
+          <View className="flex-row gap-2 mt-2">
+            <Button className="flex-1" disabled={reordering} title={reordering ? 'Adding…' : 'Buy again'} icon={<Ionicons name="refresh" size={17} color="#fff" />} onPress={buyAgain} />
+            {order.status === 'Delivered' && !!order.items[0]?.productId && (
+              <Button className="flex-1" variant="outline" title="Write a review" icon={<Ionicons name="star-outline" size={17} color={colors.primary} />} onPress={() => navigation.navigate('ProductDetail', { id: order.items[0].productId, tab: 'Reviews' })} />
+            )}
+          </View>
+        )}
       </Card>
 
       <Card className="gap-3"><Text className={T.h2}>Order status</Text><OrderTimeline order={order} /></Card>

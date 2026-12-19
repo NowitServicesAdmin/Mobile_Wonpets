@@ -9,6 +9,7 @@ import { useRemote } from '../../hooks/useRemote';
 import { useDoctor } from '../../context/DoctorContext';
 import { errorMessage } from '../../services/api';
 import { doctorService } from '../../services/doctor.service';
+import { rxToCard } from '../../services/doctor.mappers';
 import PrescriptionCard, { Prescription } from '../../components/doctor/prescriptions/PrescriptionCard';
 import PrescriptionDetailSheet from '../../components/doctor/prescriptions/PrescriptionDetailSheet';
 import PrescriptionFormSheet from '../../components/doctor/prescriptions/PrescriptionFormSheet';
@@ -20,7 +21,7 @@ export default function DoctorPrescriptionsScreen() {
   const [editing, setEditing] = useState<Prescription | null>(null);
   const [formOpen, setFormOpen] = useState(false);
 
-  const rx = useRemote(async (): Promise<Prescription[]> => doctorService.prescriptions(), [], tick);
+  const rx = useRemote(async (): Promise<Prescription[]> => (await doctorService.prescriptions()).map(rxToCard), [], tick);
   // appointments for the "create" picker
   const appts = useRemote(async () => {
     const [a, b] = await Promise.all([doctorService.upcoming(), doctorService.completed()]);
