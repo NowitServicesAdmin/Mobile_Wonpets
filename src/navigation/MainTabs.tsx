@@ -168,7 +168,7 @@ export default function MainTabs() {
   return (
     <Tab.Navigator tabBar={(p) => <TabBar {...p} />} screenOptions={{ header: () => <AppHeader /> }}>
       <Tab.Screen name="Dashboard" component={DashboardScreen} />
-      <Tab.Screen name="Appointments" component={AppointmentsScreen} options={{ tabBarLabel: 'Schedule' }} />
+      <Tab.Screen name="Appointments" component={AppointmentsScreen} options={{ tabBarLabel: 'Appointments' }} />
       <Tab.Screen
         name="Store"
         component={StoreScreen}

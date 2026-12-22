@@ -20,6 +20,19 @@ import SearchScreen from '../screens/main/SearchScreen';
 import AssistantScreen from '../screens/main/AssistantScreen';
 import LegalScreen from '../screens/legal/LegalScreen';
 
+import { withProviderGate } from '../components/ProfileCompletionCard';
+
+const GatedSMProducts = withProviderGate(SMProductsScreen);
+const GatedSMProductForm = withProviderGate(SMProductFormScreen);
+const GatedSMCategories = withProviderGate(SMCategoriesScreen);
+const GatedSMInventory = withProviderGate(SMInventoryScreen);
+const GatedSMOrders = withProviderGate(SMOrdersScreen);
+const GatedSMOrderDetail = withProviderGate(SMOrderDetailScreen);
+const GatedSMCustomers = withProviderGate(SMCustomersScreen);
+const GatedSMReviews = withProviderGate(SMReviewsScreen);
+const GatedSMOffers = withProviderGate(SMOffersScreen);
+const GatedSMOfferForm = withProviderGate(SMOfferFormScreen);
+const GatedSMReports = withProviderGate(SMReportsScreen);
 const Stack = createNativeStackNavigator();
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.bg, primary: colors.primary } };
 const page = (title: string) => ({ headerShown: true, title, headerTintColor: colors.text });
@@ -32,17 +45,17 @@ export default function StoreManagerNavigator() {
         <Stack.Screen name="SMMain" component={StoreManagerTabs} />
         <Stack.Screen name="Legal" component={LegalScreen} options={page('Terms & Policies')} />
         <Stack.Screen name="AiAssistant" component={AssistantScreen} options={{ animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="SMProducts" component={SMProductsScreen} options={({ route }: any) => page(route.params?.categoryName || 'Products')} />
-        <Stack.Screen name="SMProductForm" component={SMProductFormScreen} options={page('Add Product')} />
-        <Stack.Screen name="SMCategories" component={SMCategoriesScreen} options={page('Categories')} />
-        <Stack.Screen name="SMInventory" component={SMInventoryScreen} options={page('Inventory')} />
-        <Stack.Screen name="SMOrders" component={SMOrdersScreen} options={page('Orders')} />
-        <Stack.Screen name="SMOrderDetail" component={SMOrderDetailScreen} options={page('Order Details')} />
-        <Stack.Screen name="SMCustomers" component={SMCustomersScreen} options={page('Customers')} />
-        <Stack.Screen name="SMReviews" component={SMReviewsScreen} options={page('Reviews')} />
-        <Stack.Screen name="SMOffers" component={SMOffersScreen} options={page('Coupons & Offers')} />
-        <Stack.Screen name="SMOfferForm" component={SMOfferFormScreen} options={page('Create Offer')} />
-        <Stack.Screen name="SMReports" component={SMReportsScreen} options={page('Reports & Analytics')} />
+        <Stack.Screen name="SMProducts" component={GatedSMProducts} options={({ route }: any) => page(route.params?.categoryName || 'Products')} />
+        <Stack.Screen name="SMProductForm" component={GatedSMProductForm} options={page('Add Product')} />
+        <Stack.Screen name="SMCategories" component={GatedSMCategories} options={page('Categories')} />
+        <Stack.Screen name="SMInventory" component={GatedSMInventory} options={page('Inventory')} />
+        <Stack.Screen name="SMOrders" component={GatedSMOrders} options={page('Orders')} />
+        <Stack.Screen name="SMOrderDetail" component={GatedSMOrderDetail} options={page('Order Details')} />
+        <Stack.Screen name="SMCustomers" component={GatedSMCustomers} options={page('Customers')} />
+        <Stack.Screen name="SMReviews" component={GatedSMReviews} options={page('Reviews')} />
+        <Stack.Screen name="SMOffers" component={GatedSMOffers} options={page('Coupons & Offers')} />
+        <Stack.Screen name="SMOfferForm" component={GatedSMOfferForm} options={page('Create Offer')} />
+        <Stack.Screen name="SMReports" component={GatedSMReports} options={page('Reports & Analytics')} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} options={page('Notifications')} />
         <Stack.Screen name="Search" component={SearchScreen} options={page('Search')} />
       </Stack.Navigator>

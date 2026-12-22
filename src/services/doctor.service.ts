@@ -188,7 +188,7 @@ export const doctorService = {
       visitDate: String(r.visitDate || r.createdAt || '').slice(0, 10),
     }));
   },
-  async saveRecord(existingId: string | undefined, b: { appointmentId: string; diagnosis: string; symptoms: string; treatment: string; visitType: string; notes: string }) {
+  async saveRecord(existingId: string | undefined, b: { appointmentId: string; diagnosis: string; symptoms: string; treatment: string; visitType: string; notes?: string }) {
     if (existingId) await api.put(`/medical-records/${existingId}`, b);
     else await api.post('/medical-records', b);
   },

@@ -79,6 +79,11 @@ const categoryIcon = (name: string): keyof typeof Ionicons.glyphMap => {
   return 'pricetag-outline';
 };
 
+const orderedMainCategories = (categories: Category[]) => [
+  ...categories.filter((c) => /^pets?$/i.test(c.name.trim())),
+  ...categories.filter((c) => !/^pets?$/i.test(c.name.trim())),
+];
+
 export default function StoreScreen({ navigation, route }: any) {
   const { wishlist, cartCount } = useCart();
   const isDoctor = useAuth().user?.role === 'doctor'; // doctors open the store from their app (no resell)
@@ -116,6 +121,7 @@ export default function StoreScreen({ navigation, route }: any) {
   const listRef = useRef<FlatList<Product>>(null);
 
   const mains = useMemo(() => allCats.filter((c) => !c.parent), [allCats]);
+  const orderedMains = useMemo(() => orderedMainCategories(mains), [mains]);
   const subs = useMemo(() => (filters.cat ? allCats.filter((c) => c.parent === filters.cat) : []), [allCats, filters.cat]);
   // a sub-category narrows its parent; otherwise the main category
   const categoryId = filters.sub || filters.cat || undefined;
@@ -287,7 +293,7 @@ export default function StoreScreen({ navigation, route }: any) {
 
             {catsLoading ? <CategoryRowSkeleton /> : (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
-                {[{ id: '', name: 'All' } as Category, ...mains].map((c) => {
+                {[{ id: '', name: 'All' } as Category, ...orderedMains].map((c) => {
                   const on = c.id ? filters.cat === c.id : !filters.cat;
                   return (
                     <Pressable key={c.id || 'all'} onPress={() => setFilters((f) => ({ ...f, cat: c.id && f.cat !== c.id ? c.id : null, sub: null }))} className={cn('flex-row items-center gap-1.5 px-3.5 py-2 rounded-full border', on ? 'border-primary bg-primary' : 'border-orange-100 bg-white')}>

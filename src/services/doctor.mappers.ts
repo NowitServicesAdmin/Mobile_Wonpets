@@ -39,6 +39,7 @@ export function mapDoctorAppointment(a: any): Appointment {
     time: to12h(a.time),
     time24: to24h(a.time || ''),
     status,
+    completedAt: a.completedAt || undefined,
     mode,
     fee: a.consultationFee,
     reason: a.reason || a.type || undefined,
@@ -106,7 +107,7 @@ export function mapFollowUp(f: any): FollowUp {
   };
 }
 
-export type RxMedicine = { name: string; dosage: string; frequency: string; duration: string; notes?: string };
+export type RxMedicine = { name: string; dosage: string; frequency: string; duration: string; notes?: string; startDate?: string; reminderTimes?: string[] };
 export type DoctorRx = {
   id: string; prescriptionNo?: string; appointmentId?: string; date: string;
   diagnosis: string; symptoms: string; instructions: string; followUpDate: string; status: string; medicines: RxMedicine[];
@@ -125,7 +126,7 @@ export function mapRx(p: any): DoctorRx {
     instructions: p.instructions || '',
     followUpDate: iso(p.followUpDate),
     status: p.status || 'Completed',
-    medicines: (p.medicines || []).map((m: any) => ({ name: m.name || '', dosage: m.dosage || '', frequency: m.frequency || '', duration: m.duration || '', notes: m.notes || '' })),
+    medicines: (p.medicines || []).map((m: any) => ({ name: m.name || '', dosage: m.dosage || '', frequency: m.frequency || '', duration: m.duration || '', notes: m.notes || '', startDate: iso(m.startDate), reminderTimes: m.reminderTimes || [] })),
     pet: p.pet ?? pet?.name, petImage: absUrl(p.image ?? pet?.image), breed: p.breed ?? pet?.breed, petId: pet ? idOf(pet) : undefined,
     owner: p.owner ?? owner?.name, ownerPhone: p.phone ?? owner?.phone,
   };
@@ -141,7 +142,7 @@ export const rxToCard = (r: DoctorRx) => ({
 
 export type RecordAttachment = { id: string; kind: 'image' | 'file'; fileName: string; fileUrl: string; size: number };
 export type MedicalRecordView = {
-  id: string; diagnosis: string; symptoms: string; treatment: string; visitType: string; notes: string; aiNote: string; visitDate?: string;
+  id: string; recordNo?: string; diagnosis: string; symptoms: string; treatment: string; visitType: string; notes: string; aiNote: string; visitDate?: string;
   /** files the doctor added to the examination */
   attachments: RecordAttachment[];
 };
@@ -149,17 +150,17 @@ export const mapAttachment = (f: any): RecordAttachment => ({
   id: idOf(f._id ?? f.id), kind: f.kind === 'image' ? 'image' : 'file', fileName: f.fileName || 'File', fileUrl: absUrl(f.fileUrl) || f.fileUrl || '', size: Number(f.size) || 0,
 });
 export const mapRecord = (r: any): MedicalRecordView => ({
-  id: idOf(r._id ?? r.id), diagnosis: r.diagnosis || '', symptoms: r.symptoms || '', treatment: r.treatment || '',
+  id: idOf(r._id ?? r.id), recordNo: r.recordId, diagnosis: r.diagnosis || '', symptoms: r.symptoms || '', treatment: r.treatment || '',
   visitType: r.visitType || 'General', notes: r.notes || '', aiNote: r.aiNote || '', visitDate: iso(r.visitDate) || undefined,
   attachments: (r.attachments || []).map(mapAttachment),
 });
 
 export type HistoryEntry = {
-  id: string; date: string; doctor?: string; diagnosis: string; symptoms: string; treatment: string; notes: string; prescription: string; followUpDate?: string;
+  id: string; date: string; doctor?: string; diagnosis: string; symptoms: string; treatment: string; notes: string; prescription: string; followUpDate?: string; visitType?: string;
 };
 export const mapHistory = (h: any): HistoryEntry => ({
   id: idOf(h._id), date: iso(h.visitDate), doctor: nameOf(h.doctorId), diagnosis: h.diagnosis || '', symptoms: h.symptoms || '',
-  treatment: h.treatment || '', notes: h.notes || '', prescription: h.prescription && h.prescription !== '-' ? h.prescription : '', followUpDate: iso(h.followUpDate) || undefined,
+  treatment: h.treatment || '', notes: h.notes || '', prescription: h.prescription && h.prescription !== '-' ? h.prescription : '', followUpDate: iso(h.followUpDate) || undefined, visitType: h.visitType || undefined,
 });
 
 export type VaccinationView = { id: string; name: string; date: string; nextDue?: string; vet?: string; notes?: string; status?: string; doseNumber?: number };

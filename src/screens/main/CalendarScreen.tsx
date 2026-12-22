@@ -5,7 +5,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { colors } from '../../theme';
 import { Card, T, cn } from '../../components/ui';
 import PetAvatar from '../../components/PetAvatar';
-import FilterChips from '../../components/common/FilterChips';
+import FilterDropdown, { FilterSection, FilterValues } from '../../components/common/FilterDropdown';
 import { WonPetsAlert } from '../../components/WonPetsAlert';
 import { usePets } from '../../context/PetsContext';
 import { useManaged } from '../../context/ManagedContext';
@@ -27,6 +27,7 @@ import {
  * - items of today or earlier can be ticked off; ticking is one-way (no undo)
  * Desktop-only parts left out: fit-to-viewport layout, the side panel (the day card and list sit under the grid), Week time grid, Day timeline.
  * Month tiles use the app's mobile pattern (day number in a circle + colour dots per task type) instead of the web's pet avatars and counts, which do not fit a phone-width cell; the pets show on the day card.
+ * All filters (status, pet, type) sit in one drop-down under the filter button.
  */
 
 type Item = CalendarItem & { category: string; statusKey: ReturnType<typeof calStatusKey> };
@@ -75,6 +76,27 @@ function ItemRow({ item, today, busy, onTick, onOpen }: { item: Item; today: str
       {done && !isAppt && (
         <View accessibilityLabel="Completed" className="w-8 h-8 rounded-full bg-green-600 items-center justify-center"><Ionicons name="checkmark" size={16} color="#fff" /></View>
       )}
+    </Pressable>
+  );
+}
+
+/** Doctor's day list: time, patient, status (the web appointments table, stacked for a phone). */
+function VisitRow({ item, onOpen }: { item: Item; onOpen: (i: Item) => void }) {
+  const cat = ALL_CATS[item.category] ?? DOCTOR_CATS['d-confirmed'];
+  const [time, meridiem] = (to12h(item.time) || item.timeLabel || '--').split(' ');
+  return (
+    <Pressable onPress={() => onOpen(item)} accessibilityRole="button" className="flex-row items-center gap-3 bg-white rounded-2xl border border-line p-3 active:bg-cream">
+      <View className="w-14 items-center">
+        <Text className="text-[15px] font-black text-ink">{time}</Text>
+        {!!meridiem && <Text className="text-[10px] font-bold uppercase text-muted">{meridiem}</Text>}
+      </View>
+      <View style={{ backgroundColor: cat.color }} className="w-1 self-stretch rounded-full" />
+      <PetAvatar emoji={petEmoji(item.pet)} image={item.pet?.image} size={40} />
+      <View className="flex-1">
+        <Text className={T.h3} numberOfLines={1}>{item.pet?.name || item.title}</Text>
+        <Text className={T.small} numberOfLines={1}>{item.pet?.name ? item.title : item.description}</Text>
+      </View>
+      <Text style={{ color: cat.color, backgroundColor: cat.soft }} className="text-[10px] font-bold px-2 py-1 rounded-full overflow-hidden">{item.appointmentStatus || cat.label}</Text>
     </Pressable>
   );
 }
@@ -145,12 +167,35 @@ export default function CalendarScreen({ navigation, route }: any) {
   }, [raw, cats, today, doctor, petFilter]);
   const itemsFor = (iso: string) => byDate[iso] || [];
 
-  const petOptions = useMemo(() => [
+  // keyed by pet id: a doctor's patient can also be a shared pet, and must be listed once
+  const petOptions = useMemo(() => [...new Map([
+    // shared first, so my own entry wins (and drops the "shared" label)
+    ...sharedPets.map((p) => ({ key: p.id, label: `${p.name} · shared` })),
     ...(doctor
       ? [...new Map((raw as CalendarItem[]).filter((i) => !(i as { ownerId?: string }).ownerId && i.pet).map((i) => [i.pet!._id, { key: i.pet!._id, label: i.pet!.name }] as const)).values()]
       : pets.map((p) => ({ key: p.id, label: p.name }))),
-    ...sharedPets.filter((p) => !pets.some((o) => o.id === p.id)).map((p) => ({ key: p.id, label: `${p.name} · shared` })),
-  ], [pets, sharedPets, doctor, raw]);
+  ].map((o) => [o.key, o] as const)).values()], [pets, sharedPets, doctor, raw]);
+
+  const hasShared = raw.some((i) => (i as SharedRangeItem).ownerId);
+
+  const catGroups: [string, string, Record<string, Cat>][] = doctor
+    ? [['status', 'Appointment status', DOCTOR_CATS], ...(hasShared ? [['type', 'Shared pet tasks', CAL_CATS] as [string, string, Record<string, Cat>]] : [])]
+    : [['type', 'Type', CAL_CATS]];
+  const filterSections: FilterSection[] = [
+    ...(petOptions.length > 1 ? [{ key: 'pet', title: 'Pet', icon: 'paw-outline' as const, allLabel: 'All pets', options: petOptions }] : []),
+    ...catGroups.map(([key, title, group]) => ({
+      key, title, icon: 'pricetag-outline' as const, multi: true,
+      options: Object.entries(group).map(([k, c]) => ({ key: k, label: c.label, color: c.color })),
+    })),
+  ];
+  const filterValues: FilterValues = {
+    pet: petFilter ? [petFilter] : [],
+    ...Object.fromEntries(catGroups.map(([key, , group]) => [key, cats.filter((k) => k in group)])),
+  };
+  const applyFilters = (v: FilterValues) => {
+    setPetFilter(v.pet?.[0] ?? '');
+    setCats([...(v.status ?? []), ...(v.type ?? [])]);
+  };
 
   const shift = (dir: number) => {
     const n = shiftMonth(cursor.y, cursor.m, dir, selected);
@@ -188,80 +233,73 @@ export default function CalendarScreen({ navigation, route }: any) {
   const ownList = selItems.filter((i) => !i.ownerId);
   const isThisMonth = cursor.y === Number(today.slice(0, 4)) && cursor.m === Number(today.slice(5, 7)) - 1;
 
+  const sharedTasks = sharedList.length > 0 && (
+        <>
+          <View className="flex-row items-center justify-between"><Text className="text-[13px] font-extrabold text-purple-700">Shared pet tasks</Text><Text className={T.small}>{sharedList.length}</Text></View>
+          {sharedList.map((it) => <ItemRow key={it.key} item={it} today={today} busy={busyKey === it.key} onTick={onTick} />)}
+        </>
+  );
+
   return (
     <ScrollView className="flex-1 bg-cream" contentContainerClassName="p-4 gap-3.5 pb-10"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); setTick((n) => n + 1); }} tintColor={colors.primary} />}>
-      <View>
-        <Text className={T.h2}>{doctor ? 'Calendar' : 'Pet Calendar'}</Text>
-        <Text className={T.small}>{doctor ? 'Your appointments for every day, with days off and holidays marked.' : 'Appointments, medicine, care and daily tasks for every day.'}</Text>
-      </View>
-
-      {petOptions.length > 1 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 pr-4">
-          {[{ key: '', label: 'All pets' }, ...petOptions].map((o) => (
-            <Pressable key={o.key || 'all'} onPress={() => setPetFilter(o.key)} className={cn('px-3.5 py-2 rounded-full border', petFilter === o.key ? 'bg-ink border-ink' : 'bg-white border-line')}>
-              <Text className={cn('font-bold text-[13px]', petFilter === o.key ? 'text-white' : 'text-ink')}>{o.label}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+      {/* the doctor's navigation bar already says "Calendar" */}
+      {!doctor && (
+        <View>
+          <Text className={T.h2}>Pet Calendar</Text>
+          <Text className={T.small}>Appointments, medicine, care and daily tasks for every day.</Text>
+        </View>
       )}
 
-      <FilterChips allLabel={doctor ? 'All statuses' : 'All types'} active={cats} onChange={setCats}
-        options={Object.entries(doctor ? { ...DOCTOR_CATS, ...(raw.some((i) => (i as SharedRangeItem).ownerId) ? CAL_CATS : {}) } : CAL_CATS).map(([k, c]) => ({ key: k, label: c.label, color: c.color, soft: c.soft }))} />
-
       <Card className="p-3">
-        <View className="flex-row items-center justify-between mb-2">
-          <Pressable onPress={() => shift(-1)} hitSlop={8} accessibilityLabel="Previous month" className="w-9 h-9 rounded-xl border border-orange-200 bg-white items-center justify-center"><Ionicons name="chevron-back" size={18} color={colors.text} /></Pressable>
-          <View className="items-center">
-            <Text className="text-base font-extrabold text-ink">{new Date(cursor.y, cursor.m, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</Text>
+        <View className="flex-row items-center gap-2 mb-3">
+          <View className="flex-1 items-start">
+            <Text className="text-lg font-extrabold text-ink" numberOfLines={1} adjustsFontSizeToFit>{new Date(cursor.y, cursor.m, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</Text>
             {(!isThisMonth || selected !== today) && (
-              <Pressable onPress={goToday} hitSlop={8} className="mt-1 rounded-full bg-orange-50 border border-orange-100 px-3 py-1"><Text className="text-[11px] font-bold text-primary">Today</Text></Pressable>
+              <Pressable onPress={goToday} hitSlop={8}><Text className="text-[12px] font-bold text-primary">Go to today</Text></Pressable>
             )}
           </View>
-          <Pressable onPress={() => shift(1)} hitSlop={8} accessibilityLabel="Next month" className="w-9 h-9 rounded-xl border border-orange-200 bg-white items-center justify-center"><Ionicons name="chevron-forward" size={18} color={colors.text} /></Pressable>
+          <Pressable onPress={() => shift(-1)} hitSlop={4} accessibilityLabel="Previous month" className="w-9 h-9 rounded-xl border border-orange-200 bg-white items-center justify-center"><Ionicons name="chevron-back" size={18} color={colors.text} /></Pressable>
+          <Pressable onPress={() => shift(1)} hitSlop={4} accessibilityLabel="Next month" className="w-9 h-9 rounded-xl border border-orange-200 bg-white items-center justify-center"><Ionicons name="chevron-forward" size={18} color={colors.text} /></Pressable>
+          <FilterDropdown compact title="Filter Calendar" sections={filterSections} value={filterValues} onApply={applyFilters} />
         </View>
 
-        <View className="flex-row mb-1">{WEEKDAYS.map((d, i) => <Text key={i} className={cn('flex-1 text-center text-[11px] font-bold py-1', i === 0 || i === 6 ? 'text-primary' : 'text-muted')}>{d}</Text>)}</View>
-        <View className="flex-row flex-wrap">
+        <View className="flex-row border-b border-orange-100 pb-1">{WEEKDAYS.map((d, i) => <Text key={i} className={cn('flex-1 text-center text-[11px] font-bold py-1', i === 0 || i === 6 ? 'text-primary' : 'text-muted')}>{d}</Text>)}</View>
+        <View className="flex-row flex-wrap pt-1">
           {cells.map((d, i) => {
-            if (!d) return <View key={`e${i}`} style={{ width: '14.2857%', height: 60 }} />;
+            if (!d) return <View key={`e${i}`} style={{ width: '14.2857%', height: 48 }} />;
             const iso = isoOfDay(cursor.y, cursor.m, d);
             const list = itemsFor(iso);
-            const sum = daySummary(list, doctor);
+            // the doctor's marks are about their own appointments; shared pet tasks show in the list below
+            const marked = doctor ? list.filter((x) => !x.ownerId) : list;
+            const sum = daySummary(marked, doctor);
             const off = doctor && avail ? previewStatus(iso, avail.workingDays, avail.holidays as Holiday[]) : 'work';
-            const dots = dayCats(list);
+            const dots = dayCats(marked);
             const isSel = iso === selected;
             const isToday = iso === today;
-            const past = iso < today;
+            const textColor = isSel ? '#fff' : sum.allDone ? '#15803D' : off === 'holiday' ? colors.red : isToday ? colors.primary : off === 'off' || iso < today ? '#A8A29E' : colors.text;
             return (
-              <View key={iso} style={{ width: '14.2857%', height: 60 }} className="p-0.5">
-                <Pressable onPress={() => setSelected(iso)} accessibilityRole="button" accessibilityState={{ selected: isSel }}
-                  accessibilityLabel={`${dateOf(iso).toDateString()}, ${sum.total} ${sum.total === 1 ? 'item' : 'items'}${sum.allDone ? ', all done' : ''}`}
-                  className={cn('flex-1 rounded-2xl items-center justify-center gap-1 active:bg-cream', isSel ? 'bg-primary-soft' : off === 'holiday' ? 'bg-red-50' : off === 'off' ? 'bg-slate-100' : '')}>
-                  {/* the day number: filled when selected, ringed for today, green once every task is done */}
-                  <View className={cn('w-8 h-8 rounded-full items-center justify-center',
-                    isSel ? (sum.allDone ? 'bg-green-600' : 'bg-primary') : sum.allDone ? 'bg-green-100' : isToday ? 'border-2 border-primary' : '')}>
-                    {sum.allDone && !isSel
-                      ? <Ionicons name="checkmark" size={15} color={colors.green} />
-                      : <Text className={cn('text-[14px] font-extrabold', isSel ? 'text-white' : isToday ? 'text-primary' : past ? 'text-muted' : 'text-ink')}>{d}</Text>}
-                  </View>
-                  <View className="flex-row items-center gap-[3px] h-[6px]">
-                    {dots.shown.map((c) => <View key={c} style={{ backgroundColor: (ALL_CATS[c] ?? CAL_CATS.other).color }} className="w-[6px] h-[6px] rounded-full" />)}
-                    {dots.more > 0 && <Text className="text-[8px] font-extrabold text-muted -mt-0.5">+</Text>}
-                    {sum.shared.count > 0 && <View className="w-[6px] h-[6px] rounded-full border border-purple-500 bg-white" />}
-                  </View>
-                </Pressable>
-              </View>
+              <Pressable key={iso} onPress={() => setSelected(iso)} style={{ width: '14.2857%', height: 48 }} className="items-center justify-center gap-1"
+                accessibilityRole="button" accessibilityState={{ selected: isSel }}
+                accessibilityLabel={`${dateOf(iso).toDateString()}, ${sum.total} ${sum.total === 1 ? 'item' : 'items'}${sum.allDone ? ', all done' : ''}`}>
+                {/* plain styles, remounted on state change: Android keeps a square background when only the colour changes */}
+                <View key={`${isSel}${sum.allDone}${isToday}`} style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
+                  backgroundColor: isSel ? colors.primary : sum.allDone ? '#DCFCE7' : 'transparent', borderWidth: isToday && !isSel ? 2 : 0, borderColor: colors.primary }}>
+                  <Text style={{ color: textColor }} className="text-[14px] font-bold">{d}</Text>
+                </View>
+                <View className="flex-row gap-[3px] h-[5px]">
+                  {dots.shown.map((c) => <View key={c} style={{ backgroundColor: (ALL_CATS[c] ?? CAL_CATS.other).color, width: 5, height: 5, borderRadius: 3 }} />)}
+                </View>
+              </Pressable>
             );
           })}
         </View>
-        <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1 border-t border-orange-100 mt-2 pt-2.5">
-          <View className="flex-row items-center gap-1"><View className="w-4 h-4 rounded-full border-2 border-primary" /><Text className="text-[11px] text-muted">Today</Text></View>
-          <View className="flex-row items-center gap-1"><View className="w-4 h-4 rounded-full bg-green-100 items-center justify-center"><Ionicons name="checkmark" size={10} color={colors.green} /></View><Text className="text-[11px] text-muted">All done</Text></View>
-          <View className="flex-row items-center gap-1"><View className="flex-row gap-[2px]"><View className="w-[6px] h-[6px] rounded-full bg-primary" /><View className="w-[6px] h-[6px] rounded-full bg-green-600" /></View><Text className="text-[11px] text-muted">Task types</Text></View>
-          {accounts.length > 0 && <View className="flex-row items-center gap-1"><View className="w-[7px] h-[7px] rounded-full border border-purple-500 bg-white" /><Text className="text-[11px] text-muted">Shared pets</Text></View>}
-          {doctor && <View className="flex-row items-center gap-1"><View className="w-4 h-4 rounded-md bg-slate-100" /><Text className="text-[11px] text-muted">Day off</Text></View>}
-          {doctor && <View className="flex-row items-center gap-1"><View className="w-4 h-4 rounded-md bg-red-50 border border-red-100" /><Text className="text-[11px] text-muted">Holiday</Text></View>}
+        <View className="flex-row flex-wrap justify-center gap-x-3 gap-y-1 border-t border-orange-100 mt-1 pt-2.5">
+          {doctor
+            ? Object.entries(DOCTOR_CATS).map(([k, c]) => (
+              <View key={k} className="flex-row items-center gap-1"><View style={{ backgroundColor: c.color, width: 6, height: 6, borderRadius: 3 }} /><Text className="text-[11px] text-muted">{c.label}</Text></View>
+            ))
+            : <Text className="text-[11px] text-muted">Dots show task types · green means all done</Text>}
         </View>
       </Card>
 
@@ -302,22 +340,21 @@ export default function CalendarScreen({ navigation, route }: any) {
         </Pressable>
       )}
 
-      {sharedList.length > 0 && (
-        <>
-          <View className="flex-row items-center justify-between"><Text className="text-[13px] font-extrabold text-purple-700">Shared pet tasks</Text><Text className={T.small}>{sharedList.length}</Text></View>
-          {sharedList.map((it) => <ItemRow key={it.key} item={it} today={today} busy={busyKey === it.key} onTick={onTick} />)}
-        </>
-      )}
+      {!doctor && sharedTasks}
 
       <View className="flex-row items-center justify-between"><Text className="text-[13px] font-extrabold text-ink">{doctor ? 'Appointments' : sharedList.length ? 'My tasks' : 'Tasks'}</Text><Text className={T.small}>{ownList.length}</Text></View>
       {ownList.length ? (
-        ownList.map((it) => <ItemRow key={it.key} item={it} today={today} busy={busyKey === it.key} onTick={onTick} onOpen={openAppointment} />)
+        ownList.map((it) => doctor
+          ? <VisitRow key={it.key} item={it} onOpen={openAppointment} />
+          : <ItemRow key={it.key} item={it} today={today} busy={busyKey === it.key} onTick={onTick} onOpen={openAppointment} />)
       ) : (
         <View className="items-center bg-white rounded-3xl border border-line py-8 gap-1.5">
           <Ionicons name="calendar-clear-outline" size={30} color="#D8C7B5" />
           <Text className={T.small}>{loading ? 'Loading…' : doctor ? (avail && previewStatus(selected, avail.workingDays, avail.holidays as Holiday[]) !== 'work' ? 'Day off - no appointments.' : 'No appointments on this day.') : 'No tasks on this day.'}</Text>
         </View>
       )}
+
+      {doctor && sharedTasks}
     </ScrollView>
   );
 }

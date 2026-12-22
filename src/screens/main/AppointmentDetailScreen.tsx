@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { useNow } from '../../hooks/useNow';
+import { canJoinCall } from '../../utils/consultation';
 import { Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -41,6 +43,7 @@ export default function AppointmentDetailScreen({ route, navigation }: any) {
   const insets = useSafeAreaInsets();
   const [resched, setResched] = useState(false);
   const [fetched, setFetched] = useState(false);
+  const now = useNow();
   const a = appointments.find((x) => x.id === route.params.id);
   // the list is already loaded; fetch the single appointment for the freshest status / doctor details
   useEffect(() => {
@@ -51,7 +54,7 @@ export default function AppointmentDetailScreen({ route, navigation }: any) {
   const meta = STATUS_META[a.status] ?? STATUS_META.Pending;
   const p = apptDateParts(a);
   const open = a.status === 'Pending' || a.status === 'Confirmed';
-  const canJoin = a.mode === 'Online' && (a.status === 'Confirmed' || a.status === 'In Progress');
+  const canJoin = canJoinCall(a, now);
   const canChat = !!a.doctorId && !!a.doctor && a.status !== 'Cancelled';
 
   const chat = () => {

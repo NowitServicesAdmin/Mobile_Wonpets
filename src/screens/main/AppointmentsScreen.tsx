@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { useNow } from '../../hooks/useNow';
+import { canJoinCall } from '../../utils/consultation';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
@@ -28,7 +30,6 @@ const sortKey = (a: Appointment) => {
   const [dd = '01', mm = '01'] = a.date.split('/');
   return (a.isoDate ?? `${new Date().getFullYear()}-${mm}-${dd}`) + String(timeToMinutes(a.time)).padStart(4, '0');
 };
-const isJoinable = (a: Appointment) => a.mode === 'Online' && (a.status === 'Confirmed' || a.status === 'In Progress');
 
 /** List | Calendar switch as two icon buttons. */
 function ViewToggle({ view, onChange }: { view: 'list' | 'calendar'; onChange: (v: 'list' | 'calendar') => void }) {
@@ -88,6 +89,7 @@ export default function AppointmentsScreen({ navigation }: any) {
   const reschedulable = useMemo(() => (next && (next.status === 'Pending' || next.status === 'Confirmed') ? next : appointments.find((a) => a.status === 'Pending' || a.status === 'Confirmed')), [next, appointments]);
 
   const join = (a: Appointment) => navigation.navigate('VideoCall', { id: a.id });
+  const now = useNow();
   const open = (a: Appointment) => navigation.navigate('AppointmentDetail', { id: a.id });
   const toggleSearch = () => { if (showSearch) setQ(''); setShowSearch((v) => !v); };
 
@@ -167,7 +169,7 @@ export default function AppointmentsScreen({ navigation }: any) {
             item={item}
             highlight={tab === 'upcoming' && item.id === next?.id}
             onOpen={() => open(item)}
-            onJoin={isJoinable(item) ? () => join(item) : undefined}
+            onJoin={canJoinCall(item, now) ? () => join(item) : undefined}
             onPrescription={item.status === 'Completed' && item.hasPrescription ? () => navigation.navigate('Prescription', { appointmentId: item.id }) : undefined}
             onAccept={item.awaitingYou ? async () => { if (await acceptReschedule(item.id)) toast.success('New time accepted — your appointment is confirmed'); } : undefined}
           />

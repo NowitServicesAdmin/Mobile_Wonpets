@@ -11,14 +11,11 @@ import { useRemote } from '../../hooks/useRemote';
 import { smService, SMPerformanceDays } from '../../services/storeManager.service';
 import { useStoreManager } from '../../context/StoreManagerContext';
 import PlanEndedBanner from '../../components/settings/PlanEndedBanner';
-import ProfileCompletionCard from '../../components/ProfileCompletionCard';
+import ProfileCompletionCard, { SM_SECTION } from '../../components/ProfileCompletionCard';
 import { useProfileCompletion } from '../../hooks/useProfileCompletion';
 
 type Icon = keyof typeof Ionicons.glyphMap;
 type Range = 'year' | '6m';
-
-/** Backend completion section -> page inside the store manager's Profile tab. */
-const SM_SECTION: Record<string, string> = { profile: 'profile', additional: 'store', documents: 'documents', kyc: 'kyc' };
 
 /** Same six shortcuts, in the same order, as the web dashboard's "Quick Actions". */
 const QUICK: { title: string; icon: Icon; tint: keyof typeof SM_TINT; go: string }[] = [

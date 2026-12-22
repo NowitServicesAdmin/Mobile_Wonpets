@@ -425,3 +425,22 @@ assert.equal(growthChipOf(null), undefined);
 assert.deepEqual(growthChipOf(12), { label: '+12%', up: true });
 assert.deepEqual(growthChipOf(-3), { label: '-3%', up: false });
 console.log('store manager tests passed');
+
+// consultation: Start / Join window and the 24h edit lock
+import { canJoinCall, canStartNow, editState, plainText } from '../src/utils/consultation';
+const visit = { status: 'Confirmed', mode: 'Online', isoDate: '2026-12-21', time24: '17:00' };
+const at = (h: number, m: number) => new Date(2026, 11, 21, h, m).getTime();
+assert.equal(canStartNow(visit, at(16, 49)), false);
+assert.equal(canStartNow(visit, at(16, 50)), true);
+assert.equal(canJoinCall(visit, at(16, 0)), false);
+assert.equal(canJoinCall(visit, at(17, 30)), true);
+assert.equal(canJoinCall({ ...visit, status: 'In Progress' }, at(9, 0)), true);
+assert.equal(canJoinCall({ ...visit, mode: 'Clinic Visit' }, at(17, 0)), false);
+const done = { ...visit, status: 'Completed', completedAt: new Date(at(18, 0)).toISOString() };
+assert.equal(editState(done, at(18, 0) + 86400000 - 1).editable, true);
+assert.equal(editState(done, at(18, 0) + 86400000).locked, true);
+assert.equal(editState({ ...visit, status: 'In Progress' }).editable, true);
+assert.equal(editState(visit).editable, false);
+assert.equal(plainText('<p>Ears <b>clean</b></p><ul><li>No mites</li></ul>'), 'Ears clean\n• No mites');
+assert.equal(plainText('a < b'), 'a < b');
+console.log('consultation tests passed');

@@ -16,6 +16,11 @@ export function measureAnchor(ref: React.RefObject<any>, done: (a: Anchor) => vo
   ref.current?.measureInWindow((x: number, y: number, width: number, height: number) => done({ x, y: y + statusBar, width, height }));
 }
 
+/** An anchor inside the status-bar-translucent Modal is already measured from the top of the screen. */
+export function measureModalAnchor(ref: React.RefObject<any>, done: (a: Anchor) => void) {
+  ref.current?.measureInWindow((x: number, y: number, width: number, height: number) => done({ x, y, width, height }));
+}
+
 /** Ref to put on the element a popover should open under (any native view / Pressable). */
 export function useAnchorRef() {
   return useRef<any>(null);
@@ -34,8 +39,8 @@ const CARET = 12;
  * above the anchor when there is no room below, and scrolls if it is taller than the space it has.
  */
 export default function Popover({
-  visible, onClose, anchor, width = 290, children,
-}: { visible: boolean; onClose: () => void; anchor: Anchor | null; width?: number; children: React.ReactNode }) {
+  visible, onClose, anchor, width = 290, children, overlay,
+}: { visible: boolean; onClose: () => void; anchor: Anchor | null; width?: number; children: React.ReactNode; overlay?: React.ReactNode }) {
   const { width: screenW, height: screenH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const op = useRef(new Animated.Value(0)).current;
@@ -90,6 +95,7 @@ export default function Popover({
           }}
         />
       </Animated.View>
+      {overlay}
     </Modal>
   );
 }

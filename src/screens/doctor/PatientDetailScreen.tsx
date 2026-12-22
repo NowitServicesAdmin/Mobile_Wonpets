@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import HistoryList from '../../components/doctor/HistoryList';
 import { Linking, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
@@ -84,16 +85,8 @@ export default function PatientDetailScreen({ route, navigation }: any) {
         : <Empty emoji="🩺" title="No visits yet" />)}
 
       {tab === 'history' && (history.loading ? <AppointmentListSkeleton count={2} /> : history.data?.length
-        ? history.data.map((h) => (
-          <Card key={h.id} className="gap-2">
-            <View className="flex-row items-center justify-between"><Text className={T.h3}>{h.diagnosis || h.treatment || 'Visit'}</Text><Text className={T.small}>{formatIsoDate(h.date)}</Text></View>
-            {!!h.doctor && <Text className={T.small}>Dr. {h.doctor.replace(/^dr\.?\s+/i, '')}</Text>}
-            {[['Symptoms', h.symptoms], ['Treatment', h.treatment], ['Prescription', h.prescription], ['Notes', h.notes]].filter(([, v]) => !!v).map(([k, v]) => (
-              <View key={k} className="bg-cream rounded-xl p-2.5"><Text className="text-[9px] text-muted uppercase">{k}</Text><Text className="text-[13px] text-ink mt-0.5 leading-[18px]">{v}</Text></View>
-            ))}
-            {!!h.followUpDate && <View className="flex-row items-center gap-1.5"><Ionicons name="repeat" size={14} color={colors.primary} /><Text className="text-xs font-bold text-primary">Follow-up {formatIsoDate(h.followUpDate)}</Text></View>}
-          </Card>
-        )) : <Empty emoji="📋" title="No medical history" body="Records appear after consultations." />)}
+        ? <HistoryList items={history.data} />
+        : <Empty emoji="📋" title="No medical history" body="Records appear after consultations." />)}
 
       {tab === 'vaccines' && (
         <View className="gap-3">

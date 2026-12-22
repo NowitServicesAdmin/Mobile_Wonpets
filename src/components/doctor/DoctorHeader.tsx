@@ -39,7 +39,7 @@ export default function DoctorHeader() {
       }
       actions={[
         { icon: 'search-outline', label: 'Search', onPress: () => nav.navigate('Search') },
-        { icon: 'bag-handle-outline', label: 'Store', onPress: () => nav.navigate('DoctorStore'), badge: cartCount },
+        // { icon: 'bag-handle-outline', label: 'Store', onPress: () => nav.navigate('DoctorStore'), badge: cartCount },
         { icon: 'chatbubble-outline', label: 'Messages', onPress: () => nav.navigate('Chat'), badge: totalUnread },
         { icon: 'notifications-outline', label: 'Notifications', onPress: () => nav.navigate('Notifications'), badge: unread },
       ]}

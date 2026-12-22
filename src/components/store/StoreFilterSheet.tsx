@@ -40,6 +40,10 @@ export default function StoreFilterSheet({
   const set = (p: Partial<StoreFilters>) => setF((x) => ({ ...x, ...p }));
 
   const mains = categories.filter((c) => !c.parent);
+  const orderedMains = [
+    ...mains.filter((c) => /^pets?$/i.test(c.name.trim())),
+    ...mains.filter((c) => !/^pets?$/i.test(c.name.trim())),
+  ];
   const subs = f.cat ? categories.filter((c) => c.parent === f.cat) : [];
   const facets = useMemo(() => buildFacets(items, f), [items, f]);
   const n = storeFilterCount(f);
@@ -72,7 +76,7 @@ export default function StoreFilterSheet({
               <Label>Category</Label>
               <View className="flex-row flex-wrap gap-2">
                 <Chip label="All" active={!f.cat} onPress={() => set({ cat: null, sub: null })} />
-                {mains.map((c) => <Chip key={c.id} label={c.name} active={f.cat === c.id} onPress={() => set({ cat: c.id, sub: null })} />)}
+                {orderedMains.map((c) => <Chip key={c.id} label={c.name} active={f.cat === c.id} onPress={() => set({ cat: c.id, sub: null })} />)}
               </View>
             </View>
 

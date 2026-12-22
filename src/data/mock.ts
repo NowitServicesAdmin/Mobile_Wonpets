@@ -52,6 +52,8 @@ export type Appointment = {
   appointmentNo?: string; time24?: string; meetingLink?: string; hasPrescription?: boolean; paymentStatus?: string; doctorImage?: string; doctorSpec?: string; clinic?: string; petImage?: string;
   /** The vet moved this appointment (status stays Pending) and the pet owner still has to accept the new time or pick another. */
   awaitingYou?: boolean;
+  /** When the vet completed the visit (starts the 24-hour edit window). */
+  completedAt?: string;
   /** Clinic visits: the vet's clinic address and coordinates (for Get Directions). */
   clinicAddress?: string; clinicLat?: number; clinicLng?: number;
   /** "Labrador · 2 years" line under the pet name. */

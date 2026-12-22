@@ -26,15 +26,12 @@ import { timeToMinutes } from '../../utils/schedule';
 import { formatIsoDate } from '../../utils/petAge';
 import { inr } from '../../utils/orders';
 import PlanEndedBanner from '../../components/settings/PlanEndedBanner';
-import ProfileCompletionCard from '../../components/ProfileCompletionCard';
+import ProfileCompletionCard, { DOCTOR_SECTION } from '../../components/ProfileCompletionCard';
 import { useProfileCompletion } from '../../hooks/useProfileCompletion';
 import { ClinicalUpdates, EarningsTrendPanel, PerformanceInsights } from '../../components/doctor/DashboardInsights';
 import type { EarningsRange } from '../../services/doctor.service';
 
 type Icon = keyof typeof Ionicons.glyphMap;
-
-/** Backend completion section -> page inside the doctor's Profile tab. */
-const DOCTOR_SECTION: Record<string, string> = { profile: 'profile', additional: 'clinic', documents: 'documents', kyc: 'kyc' };
 
 type QuickAction = { title: string; icon: Icon; tone: DTone; go?: string; params?: object; action?: 'consultation' };
 /** Same six shortcuts, in the same order, as the web dashboard's "Quick Actions" panel. */
@@ -230,10 +227,6 @@ export default function DoctorHomeScreen({ navigation }: any) {
     try { setResched(await doctorService.appointment(appointmentId)); } catch (e: any) { toast.error(e.message); }
   };
   /** Online visits go straight into the call; clinic / home visits open the schedule (same as the web). */
-  const startConsultation = (a?: Appointment) => {
-    if (a && a.mode === 'Online') return act.join(a);
-    navigation.navigate('DoctorSchedule');
-  };
   // const quick = (q: QuickAction) => (q.action === 'consultation' ? startConsultation(next) : navigation.navigate(q.go!, q.params));
   const withSheet = (fn: (p: DoctorPatient) => void) => () => { const p = sheet; if (!p) return; setSheet(null); fn(p); };
 
@@ -329,9 +322,7 @@ export default function DoctorHomeScreen({ navigation }: any) {
                           <Text maxFontSizeMultiplier={1.1} className="text-[13px] font-bold text-slate-900" numberOfLines={1}>{a.pet}</Text>
                           <Text maxFontSizeMultiplier={1.1} className="text-[11px] text-slate-500" numberOfLines={1}>{[a.owner, a.mode].filter(Boolean).join(' • ') || a.reason || 'Consultation'}</Text>
                         </View>
-                        {isNext
-                          ? <Pressable hitSlop={6} onPress={() => startConsultation(a)} accessibilityRole="button" accessibilityLabel="Start consultation" className="w-8 h-8 rounded-full bg-primary items-center justify-center active:opacity-80"><Ionicons name="play" size={13} color="#fff" /></Pressable>
-                          : <Ionicons name="chevron-forward" size={15} color="#CBD5E1" />}
+                        <Ionicons name="chevron-forward" size={15} color="#CBD5E1" />
                       </Pressable>
                     </CompletableRow>
                   );

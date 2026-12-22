@@ -7,15 +7,19 @@ import { settingsService, type ProfileCompletion } from '../services/settings.se
 export function useProfileCompletion() {
   const [data, setData] = useState<ProfileCompletion | null>(null);
 
+  const [failed, setFailed] = useState(false);
+
   const refresh = useCallback(async () => {
+    setFailed(false);
     try {
       setData(await settingsService.completion());
     } catch {
-      // the card is optional - keep whatever we last had and stay quiet
+      // keep whatever we last had; the locked screen offers a retry when there is nothing yet
+      setFailed(true);
     }
   }, []);
 
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
-  return { data, refresh };
+  return { data, failed, refresh };
 }

@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNow } from '../../hooks/useNow';
+import { canStartNow } from '../../utils/consultation';
+import { useNavigation } from '@react-navigation/native';
 import { ActivityIndicator, Alert, FlatList, Image, Keyboard, KeyboardAvoidingView, NativeScrollEvent, NativeSyntheticEvent, Platform, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, gradients } from '../../theme';
@@ -24,7 +28,6 @@ import { usePets } from '../../context/PetsContext';
 import { useCart } from '../../context/CartContext';
 import type { Address, Appointment, AppointmentMode, Doctor, Pet } from '../../data/mock';
 
-type IconName = keyof typeof Ionicons.glyphMap;
 type Msg = {
   id: string;
   sender: 'user' | 'bot';
@@ -45,11 +48,6 @@ const GREETING: Record<AppRole, string> = {
   doctor: "Hi Doctor 👋 I'm WonPet AI. I can approve requests, start and complete consultations, and answer about patients, prescriptions, follow-ups and earnings, or help with clinical reference and notes.",
   store_manager: "Hi 👋 I'm WonPet AI. I can accept, ship and deliver orders, update stock, and answer about sales, best sellers and reviews.",
 };
-const WELCOME: Record<AppRole, string> = {
-  user: 'Ask me anything about your pets.',
-  doctor: 'Your schedule, patients and earnings, plus clinical help.',
-  store_manager: 'Your orders, stock and sales, plus help with listings.',
-};
 const ROLE_LABEL: Record<AppRole, string> = { user: 'Pet care assistant', doctor: 'Doctor assistant', store_manager: 'Store assistant' };
 const PLACEHOLDER: Record<AppRole, string> = {
   user: 'Ask WonPet AI anything...',
@@ -60,33 +58,6 @@ const DISCLAIMER: Record<AppRole, string> = {
   user: 'WonPet AI can make mistakes - verify important medical information with a veterinarian.',
   doctor: "AI suggestions support, not replace, your clinical judgment. Verify dosages before prescribing.",
   store_manager: 'Figures come from your store data. Check Reports for full detail.',
-};
-type Quick = { title: string; icon: IconName; prompt: string; intent?: string };
-const QUICK: Record<AppRole, Quick[]> = {
-  user: [
-    { title: 'Book Appointment', icon: 'calendar-outline', prompt: 'I want to book an appointment', intent: 'book_appointment' },
-    { title: 'Pet Care', icon: 'heart-outline', prompt: 'Give me pet care tips' },
-    { title: 'Pet Store', icon: 'bag-handle-outline', prompt: 'Show pet products' },
-    { title: 'My Orders', icon: 'receipt-outline', prompt: 'Track my order' },
-    { title: 'Reschedule', icon: 'calendar-number-outline', prompt: 'Reschedule my appointment' },
-    { title: 'My Visits', icon: 'list-outline', prompt: 'Show my appointments' },
-  ],
-  doctor: [
-    { title: "Today's Appointments", icon: 'calendar-outline', prompt: "Show today's appointments" },
-    { title: 'Recent Patients', icon: 'paw-outline', prompt: 'Show my recent patients' },
-    { title: 'Prescriptions', icon: 'medkit-outline', prompt: 'Show my recent prescriptions' },
-    { title: 'My Earnings', icon: 'cash-outline', prompt: 'Show my earnings' },
-    { title: 'Pending Approvals', icon: 'checkmark-done-outline', prompt: 'Show pending approvals' },
-    { title: 'Follow-ups', icon: 'time-outline', prompt: 'Show follow-up reminders' },
-  ],
-  store_manager: [
-    { title: "Today's Orders", icon: 'clipboard-outline', prompt: "Show today's orders" },
-    { title: 'My Products', icon: 'bag-handle-outline', prompt: 'Show my products' },
-    { title: 'Low Stock', icon: 'cube-outline', prompt: 'Show low stock products' },
-    { title: 'Sales', icon: 'cash-outline', prompt: "Today's sales summary" },
-    { title: 'Pending Orders', icon: 'time-outline', prompt: 'Show pending orders' },
-    { title: 'Update Stock', icon: 'add-circle-outline', prompt: 'Update stock for low stock products' },
-  ],
 };
 const SUGGESTED: Record<AppRole, string[]> = {
   user: ['My appointments', 'Reschedule appointment', 'Find nearby doctor', 'Track my order', 'Best food for puppies', 'Adopt a pet'],
@@ -320,6 +291,8 @@ function OwnerAppointmentCards({ rescheduleAppointment }: {
 
 /* ------------------------------ doctor: approvals and consultation steps ------------------------------ */
 function DoctorAppointmentCards({ kind }: { kind: 'dr_pending' | 'dr_today' }) {
+  const navigation = useNavigation<any>();
+  const now = useNow();
   const [items, setItems] = useState<Appointment[] | null>(null);
   const [err, setErr] = useState('');
   const [done, setDone] = useState<Record<string, string>>({});
@@ -346,8 +319,8 @@ function DoctorAppointmentCards({ kind }: { kind: 'dr_pending' | 'dr_today' }) {
               <Pill on disabled={off} label="Accept" onPress={() => run(a, '✓ Accepted', () => doctorService.accept(a.id), 'Confirmed')} />
               <Pill danger disabled={off} label="Decline" onPress={() => Alert.alert('Decline this appointment?', `${a.pet} on ${a.date}, ${a.time}.`, [{ text: 'Keep', style: 'cancel' }, { text: 'Decline', style: 'destructive', onPress: () => run(a, '✓ Declined', () => doctorService.decline(a.id)) }])} />
             </>}
-            {st === 'Confirmed' && <Pill on disabled={off} label="Start consultation" onPress={() => run(a, '', () => doctorService.start(a.id), 'In Progress')} />}
-            {st === 'In Progress' && <Pill on disabled={off} label="Mark completed" onPress={() => run(a, '✓ Completed', () => doctorService.complete(a.id))} />}
+            {st === 'Confirmed' && canStartNow(a, now) && <Pill on disabled={off} label="Start consultation" onPress={() => run(a, '', () => doctorService.start(a.id), 'In Progress')} />}
+            {st === 'In Progress' && <Pill on disabled={off} label="Open visit" onPress={() => navigation.navigate('DoctorAppointment', { id: a.id })} />}
           </Row>
         );
       })}
@@ -464,14 +437,32 @@ function RichText({ text, color }: { text: string; color: string }) {
   );
 }
 
+/** Same artwork as the web chat's empty state (Chatbot.jsx HeroArt). */
+function HeroArt() {
+  return (
+    <View style={{ width: 200, height: 150 }}>
+      <Svg width={200} height={150} viewBox="0 0 160 120">
+        <Circle cx={80} cy={62} r={48} fill="#ffedd5" />
+        <Circle cx={26} cy={34} r={9} fill="#fed7aa" />
+        <Circle cx={138} cy={90} r={12} fill="#fde68a" />
+        <Circle cx={132} cy={28} r={5} fill="#fdba74" />
+        <Path d="M30 96c10-6 20-6 30 0s20 6 30 0" fill="none" stroke="#fdba74" strokeWidth={3} strokeLinecap="round" opacity={0.6} />
+        <Path d="M120 44l2.2 5.2 5.2 2.2-5.2 2.2L120 59l-2.2-5.4-5.2-2.2 5.2-2.2L120 44z" fill="#f97316" />
+        <Path d="M36 70l1.6 3.8 3.8 1.6-3.8 1.6L36 80.8l-1.6-3.8-3.8-1.6 3.8-1.6L36 70z" fill="#fb923c" />
+      </Svg>
+      <Image source={require('../../assets/logo.png')} style={{ position: 'absolute', left: 57.5, top: 35, width: 85, height: 85 }} resizeMode="contain" />
+    </View>
+  );
+}
+
 function Bubble({ m, onLink, onProduct, onRetry, busy, onAddCart, renderWidget }: { m: Msg; onLink: (l: AssistantLink) => void; onProduct: (p: AssistantProduct) => void; onRetry: (t: string) => void; busy: boolean; onAddCart?: (p: AssistantProduct) => void; renderWidget?: (kind: Widget['kind']) => React.ReactNode }) {
   const mine = m.sender === 'user';
   return (
     <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', marginBottom: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', maxWidth: '92%' }}>
         {!mine && (
-          <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginRight: 6, marginBottom: 14 }}>
-            <Ionicons name="sparkles" size={14} color={colors.primary} />
+          <View style={{ width: 30, height: 30, borderRadius: 11, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginRight: 6, marginBottom: 14 }}>
+            <MaterialCommunityIcons name="robot-outline" size={17} color="#fff" />
           </View>
         )}
         <View style={{ flexShrink: 1 }}>
@@ -550,7 +541,7 @@ function TypingDots() {
   React.useEffect(() => { const t = setInterval(() => setN((v) => (v + 1) % 3), 350); return () => clearInterval(t); }, []);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginBottom: 12 }}>
-      <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginRight: 6 }}><Ionicons name="sparkles" size={14} color={colors.primary} /></View>
+      <View style={{ width: 30, height: 30, borderRadius: 11, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginRight: 6 }}><MaterialCommunityIcons name="robot-outline" size={17} color="#fff" /></View>
       <View style={{ flexDirection: 'row', gap: 5, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.borderSoft, borderRadius: 18, borderBottomLeftRadius: 5, paddingHorizontal: 14, paddingVertical: 14 }}>
         {[0, 1, 2].map((i) => <View key={i} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary, opacity: n === i ? 1 : 0.3 }} />)}
       </View>
@@ -676,14 +667,16 @@ export default function AssistantScreen({ navigation }: any) {
   return (
     <KeyboardAvoidingView className="flex-1 bg-cream" behavior="padding">
       {/* header */}
-      <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingTop: insets.top + 8, paddingBottom: 14, paddingHorizontal: 14 }}>
+      <LinearGradient colors={['#F97316', '#FB923C', '#FBBF24']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ paddingTop: insets.top + 8, paddingBottom: 14, paddingHorizontal: 14, overflow: 'hidden' }}>
+        <View style={{ position: 'absolute', top: -40, right: -40, width: 128, height: 128, borderRadius: 64, backgroundColor: 'rgba(255,255,255,0.1)' }} />
+        <View style={{ position: 'absolute', bottom: -40, left: 40, width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(255,255,255,0.1)' }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Pressable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Close chat" hitSlop={8} style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="chevron-back" size={20} color="#fff" />
           </Pressable>
           <View>
             <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.22)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', alignItems: 'center', justifyContent: 'center' }}>
-              <Image source={require('../../assets/logo1.png')} style={{ width: 24, height: 24, tintColor: '#fff' }} resizeMode="contain" />
+              <MaterialCommunityIcons name="robot-outline" size={24} color="#fff" />
             </View>
             <View style={{ position: 'absolute', right: -2, bottom: -2, width: 12, height: 12, borderRadius: 6, backgroundColor: '#4ADE80', borderWidth: 2, borderColor: colors.primary }} />
           </View>
@@ -699,30 +692,10 @@ export default function AssistantScreen({ navigation }: any) {
 
       {/* conversation */}
       {fresh ? (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 18, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
-          <View style={{ alignItems: 'center', marginTop: 10 }}>
-            <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: '#FFEDD5', alignItems: 'center', justifyContent: 'center' }}>
-              <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 66, height: 66, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
-                <Image source={require('../../assets/logo1.png')} style={{ width: 38, height: 38, tintColor: '#fff' }} resizeMode="contain" />
-              </LinearGradient>
-            </View>
-            <Text style={{ marginTop: 12, fontSize: 21, fontWeight: '800', color: colors.ink }}>Hi{first ? `, ${first}` : ''} 👋</Text>
-            <Text style={{ marginTop: 4, fontSize: 14, color: '#64748B', textAlign: 'center', maxWidth: 280 }}>{WELCOME[role]}</Text>
-          </View>
-
-          <View style={{ marginTop: 22, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.borderSoft, borderRadius: 18, borderBottomLeftRadius: 5, paddingHorizontal: 13, paddingVertical: 10 }}>
-            <RichText text={GREETING[role]} color={colors.ink} />
-          </View>
-
-          <Text style={{ marginTop: 22, marginBottom: 10, fontSize: 11, fontWeight: '800', letterSpacing: 0.8, color: '#94A3B8' }}>QUICK ACTIONS</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {QUICK[role].map((q) => (
-              <Pressable key={q.title} onPress={() => send(q.prompt, q.intent)} accessibilityRole="button" style={{ width: '48%' }} className="flex-row items-center gap-2.5 bg-white border border-orange-100 rounded-2xl p-3 active:bg-orange-50">
-                <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={q.icon} size={17} color={colors.primary} /></View>
-                <Text style={{ flex: 1, fontSize: 13, fontWeight: '700', color: colors.ink }} numberOfLines={2}>{q.title}</Text>
-              </Pressable>
-            ))}
-          </View>
+        <ScrollView className="flex-1 bg-white" contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }} keyboardShouldPersistTaps="handled">
+          <HeroArt />
+          <Text style={{ marginTop: 8, fontSize: 20, fontWeight: '800', color: colors.ink }}>Hi{first ? `, ${first}` : ''} 👋</Text>
+          <Text style={{ marginTop: 4, fontSize: 18, fontWeight: '500', color: '#4B5563', textAlign: 'center' }}>How can I help you?</Text>
           {typing && <View style={{ marginTop: 18 }}><TypingDots /></View>}
         </ScrollView>
       ) : (
