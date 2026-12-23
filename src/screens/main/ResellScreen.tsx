@@ -4,7 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../theme";
 import { Empty, Gradient, SectionHeader, T, cn } from "../../components/ui";
 import SearchBar from "../../components/common/SearchBar";
-import FilterChips from "../../components/common/FilterChips";
+import CategoryPills from "../../components/common/CategoryPills";
 import { useRememberedState } from "../../hooks/useRememberedState";
 import { ListingCard } from "../../components/resell/ListingBits";
 import FilterSheet, {
@@ -339,17 +339,6 @@ export default function ResellScreen({ navigation, route }: any) {
     setPhoto((p) => (p ? { ...p, term: it.searchTerm } : p));
   };
 
-  // category chips with live counts ("Pets · 12"). "More" is left out, like the web's category bar.
-  const tabOptions = useMemo(
-    () =>
-      TABS.filter((t) => t !== "All" && t !== "More").map((t) => ({
-        key: t as string,
-        label: t as string,
-        count: available.filter((l) => matchesTab(l, t)).length,
-      })),
-    [available],
-  );
-
   // infinite scroll: reveal PAGE_SIZE more listings as the user nears the end of the grid
   const [shown, setShown] = useState(PAGE_SIZE);
   const pageItems = useMemo(() => list.slice(0, shown), [list, shown]);
@@ -425,7 +414,7 @@ export default function ResellScreen({ navigation, route }: any) {
                     <Text className="text-muted text-[13px] leading-5 pr-4">
                       Quality, affordable and sustainable pet finds from pet lovers like you.
                     </Text>
-                    <Pressable
+                    {/* <Pressable
                       onPress={explore}
                       accessibilityRole="button"
                       accessibilityLabel="Explore listings"
@@ -435,7 +424,7 @@ export default function ResellScreen({ navigation, route }: any) {
                         <Text className="text-white font-extrabold text-[14px]">Explore listings</Text>
                         <Ionicons name="arrow-forward" size={15} color="#fff" />
                       </Gradient>
-                    </Pressable>
+                    </Pressable> */}
                   </View>
                   <View className="w-14 h-14 rounded-2xl bg-white border border-[#F1E2CF] items-center justify-center overflow-hidden">
                     <Image
@@ -492,8 +481,8 @@ export default function ResellScreen({ navigation, route }: any) {
               placeholder="Search pets, products, breeds…"
               trailing={{
                 icon: "options-outline",
-                label: "Filters",
-                badge: nFilters,
+                label: "Filters and sort",
+                badge: nFilters + (sort !== "Recommended" ? 1 : 0),
                 onPress: () => setFilterOpen(true),
               }}
             />
@@ -502,32 +491,16 @@ export default function ResellScreen({ navigation, route }: any) {
             )}
             {photo && <PhotoItemChips items={photo.items} activeTerm={photo.term} query={q} onPick={pickPhotoItem} />}
 
-            {/* category chips */}
-            <FilterChips
-              options={tabOptions}
-              active={tab === "All" ? [] : [tab]}
-              onChange={(next) => pickTab(next.length ? next[next.length - 1] : "All")}
-              allCount={available.length}
+            {/* categories - same pills as the Store. "More" is left out, like the web's category bar. */}
+            <CategoryPills
+              items={TABS.filter((t) => t !== "More").map((t) => ({ id: t, name: t }))}
+              activeId={tab}
+              onPress={(id) => pickTab(id === tab ? "All" : id)}
             />
 
             {/* Pets -> Dogs / Cats / Birds ... */}
             {tab === "Pets" && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                className="-mx-4 grow-0"
-                contentContainerClassName="gap-2 px-4"
-              >
-                {Object.keys(PET_SUBTABS).map((k) => (
-                  <Pressable
-                    key={k}
-                    onPress={() => setSubTab(k)}
-                    className={cn("px-3.5 py-1.5 rounded-full", subTab === k ? "bg-primary" : "bg-neutral-100")}
-                  >
-                    <Text className={cn("text-xs font-bold", subTab === k ? "text-white" : "text-muted")}>{k}</Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
+              <CategoryPills sub items={Object.keys(PET_SUBTABS).map((k) => ({ id: k, name: k }))} activeId={subTab} onPress={setSubTab} />
             )}
 
             {/* quick filters */}
@@ -555,7 +528,7 @@ export default function ResellScreen({ navigation, route }: any) {
               />
             )}
 
-            {/* all listings header + sort */}
+            {/* all listings header */}
             <View className="gap-3" onLayout={onGridLayout}>
               <SectionHeader
                 title={onlySaved ? "Saved Listings" : hasViewer ? "Popular near you" : "All Listings"}
@@ -575,33 +548,6 @@ export default function ResellScreen({ navigation, route }: any) {
                   ) : undefined
                 }
               />
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                className="-mx-4 grow-0"
-                contentContainerClassName="gap-2 px-4 items-center"
-              >
-                <Ionicons name="swap-vertical" size={16} color={colors.muted} />
-                {SORT_OPTIONS.map((s) => (
-                  <Pressable
-                    key={s}
-                    onPress={() => setSort(s)}
-                    className={cn(
-                      "px-3.5 py-2 rounded-full border",
-                      sort === s ? "bg-ink border-ink" : "bg-white border-line",
-                    )}
-                  >
-                    <Text
-                      className={cn(
-                        "font-bold text-[13px]",
-                        sort === s ? "text-white" : "text-ink",
-                      )}
-                    >
-                      {s}
-                    </Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
             </View>
           </View>
         }
@@ -639,10 +585,12 @@ export default function ResellScreen({ navigation, route }: any) {
       <FilterSheet
         visible={filterOpen}
         value={filters}
+        sort={sort}
         onClose={() => setFilterOpen(false)}
-        onApply={setFilters}
+        onApply={(f, s) => { setFilters(f); setSort(s); }}
         hasViewer={hasViewer}
         viewerLabel={viewerLabel}
+        listings={available}
       />
     </View>
   );

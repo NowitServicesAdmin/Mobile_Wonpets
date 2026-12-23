@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image, LayoutAnimation, Platform, Pressable, ScrollView, Text, UIManager, View } from 'react-native';
+import { Image, LayoutAnimation, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
 import { cn } from '../ui';
@@ -11,7 +11,6 @@ import { compareLabel, dailyThought } from '../../utils/doctorDashboard';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) UIManager.setLayoutAnimationEnabledExperimental(true);
 
 /** Earnings Trend + Performance Insights range (the web dashboard's filter tiles; the custom range lives on the Earnings page). */
 export const DASH_RANGES: { key: Exclude<EarningsRange, 'custom'>; label: string }[] = [

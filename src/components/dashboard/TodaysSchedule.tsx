@@ -17,8 +17,6 @@ type Props = {
   onDeleteTask: (item: ScheduleItem) => void;
   onPauseTask: (item: ScheduleItem) => void;
   onAddSchedule: () => void;
-  /** opens the month task calendar */
-  onOpenCalendar?: () => void;
   onOpenPet: (pet: Pet) => void;
   initialPetId?: string;
 };
@@ -62,7 +60,7 @@ function DoneNote({ show }: { show: boolean }) {
   );
 }
 
-export default function TodaysSchedule({ pets, scheduleFor, completeTask, onDeleteTask, onPauseTask, onAddSchedule, onOpenCalendar, onOpenPet, initialPetId }: Props) {
+export default function TodaysSchedule({ pets, scheduleFor, completeTask, onDeleteTask, onPauseTask, onAddSchedule, onOpenPet, initialPetId }: Props) {
   const [idx, setIdx] = useState(0);
 
   useEffect(() => {
@@ -147,11 +145,6 @@ export default function TodaysSchedule({ pets, scheduleFor, completeTask, onDele
             {pending.length} {pending.length === 1 ? 'task' : 'tasks'} left{nextTask ? ` · Next ${nextTask.time}` : ''}
           </Text>
         </View>
-        {!!onOpenCalendar && (
-          <Pressable onPress={onOpenCalendar} accessibilityRole="button" accessibilityLabel="Open calendar" className="w-9 h-9 rounded-xl bg-orange-100 items-center justify-center active:opacity-80">
-            <Ionicons name="calendar-number-outline" size={18} color={colors.primary} />
-          </Pressable>
-        )}
         <Pressable onPress={onAddSchedule} accessibilityRole="button" accessibilityLabel="Add or manage tasks" className="w-9 h-9 rounded-xl bg-primary items-center justify-center active:opacity-80">
           <Ionicons name="alarm-outline" size={18} color="#fff" />
         </Pressable>

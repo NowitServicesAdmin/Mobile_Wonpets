@@ -103,16 +103,16 @@ export const cartService = {
   },
 
   /* coupons live on the cart on the server */
-  async coupons(): Promise<CouponState> {
-    const { data } = await api.get('/offers/cart');
+  async coupons(ids: string[]): Promise<CouponState> {
+    const { data } = await api.get('/offers/cart', { params: { productIds: ids.join(',') } });
     return couponState(data);
   },
-  async applyCoupon(code: string): Promise<CouponState> {
-    const { data } = await api.post('/offers/cart/apply', { code });
+  async applyCoupon(code: string, ids: string[]): Promise<CouponState> {
+    const { data } = await api.post('/offers/cart/apply', { code, productIds: ids });
     return couponState(data);
   },
-  async removeCoupon(): Promise<CouponState> {
-    const { data } = await api.delete('/offers/cart/apply');
+  async removeCoupon(ids: string[]): Promise<CouponState> {
+    const { data } = await api.delete('/offers/cart/apply', { params: { productIds: ids.join(',') } });
     return couponState(data);
   },
 };
@@ -188,20 +188,20 @@ export const ordersService = {
     return order;
   },
   /** Delivery charge + total as the server will charge it - use this number on the checkout screen. */
-  async quote(addressId: string, paymentMethod: 'Cash on Delivery' | 'Razorpay'): Promise<Quote> {
-    const { data } = await api.get('/orders/delivery-quote', { params: { addressId, paymentMethod } });
+  async quote(addressId: string, paymentMethod: 'Cash on Delivery' | 'Razorpay', productIds: string[], buyNowQty?: number): Promise<Quote> {
+    const { data } = await api.get('/orders/delivery-quote', { params: { addressId, paymentMethod, productIds: productIds.join(','), buyNowQty } });
     const q = data.quote;
     return { shippingCharge: q.shippingCharge, discount: q.discount, totalAmount: q.totalAmount, subtotal: q.subtotal, couponCode: q.couponCode || '', etaDays: q.estimatedDeliveryDays ?? null, courierName: q.courierName ?? null, mode: q.mode, distanceKm: q.distanceKm ?? null };
   },
-  async placeCod(addressId: string, expectedTotal: number): Promise<Order> {
-    const { data } = await api.post('/orders/place-order', { addressId, paymentMethod: 'Cash on Delivery', expectedTotal });
+  async placeCod(addressId: string, expectedTotal: number, productIds: string[], buyNowQty?: number) {
+    const { data } = await api.post('/orders/place-order', { addressId, paymentMethod: 'Cash on Delivery', expectedTotal, productIds, buyNowQty });
     return mapOrder(data.order);
   },
-  async initiateOnline(addressId: string, expectedTotal: number) {
-    const { data } = await api.post('/orders/payment/initiate', { addressId, expectedTotal }, { timeout: 40000 });
+  async initiateOnline(addressId: string, expectedTotal: number, productIds: string[], buyNowQty?: number) {
+    const { data } = await api.post('/orders/payment/initiate', { addressId, expectedTotal, productIds, buyNowQty }, { timeout: 40000 });
     return data as { order: { id: string; amount: number; currency: string }; keyId: string };
   },
-  async verifyOnline(p: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }): Promise<Order> {
+  async verifyOnline(p: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string; productIds: string[]; buyNowQty?: number }): Promise<Order> {
     const { data } = await api.post('/orders/payment/verify', p, { timeout: 40000 });
     return mapOrder(data.order);
   },

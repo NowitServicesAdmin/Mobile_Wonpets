@@ -34,8 +34,8 @@ const Radio = ({ on }: { on: boolean }) => (
   <View className={cn('w-5 h-5 rounded-full border-2 items-center justify-center', on ? 'border-primary' : 'border-gray-300')}>{on && <View className="w-2.5 h-2.5 rounded-full bg-primary" />}</View>
 );
 
-export default function CheckoutScreen({ navigation }: any) {
-  const { cartItems, cartTotal, discount, couponCode, addresses, selectedAddressId, setSelectedAddressId, saveAddress, placeOrder, loaded } = useCart();
+export default function CheckoutScreen({ navigation, route }: any) {
+  const { cartItems, selectedIds, discount, couponCode, addresses, selectedAddressId, setSelectedAddressId, saveAddress, placeOrder, loaded } = useCart();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteError, setQuoteError] = useState('');
   const [payment, setPayment] = useState<PaymentMethod>('Online Payment');
@@ -43,18 +43,25 @@ export default function CheckoutScreen({ navigation }: any) {
   const [sheet, setSheet] = useState<{ open: boolean; address?: Address | null }>({ open: false });
   const [placing, setPlacing] = useState(false);
 
-  const items = cartItems.map(({ product, qty }) => ({ p: product, qty }));
+  // "Buy now" passes its own item; from the cart it is whatever is ticked
+  const direct = route?.params?.buyNow; // Buy Now item, independent of the cart
+  const buying: string[] = route?.params?.productIds ?? selectedIds;
+  const lines: typeof cartItems = direct ? [direct] : cartItems.filter((l) => buying.includes(l.product.id));
+  const productIds = lines.map((l) => l.product.id);
+  const linesKey = lines.map((l) => `${l.product.id}:${l.qty}`).join(',');
+  const subtotal = Math.round(lines.reduce((s, l) => s + l.product.price * l.qty, 0) * 100) / 100;
+  const items = lines.map(({ product, qty }) => ({ p: product, qty }));
   const method = payment === 'Cash on Delivery' ? 'Cash on Delivery' : 'Razorpay';
 
   // delivery charge + total are decided by the server for this address and payment method
   useEffect(() => {
-    if (!selectedAddressId || !cartItems.length) { setQuote(null); return; }
+    if (!selectedAddressId || !productIds.length) { setQuote(null); return; }
     let live = true;
     setQuote(null); setQuoteError('');
-    ordersService.quote(selectedAddressId, method).then((q) => live && setQuote(q), (e) => live && setQuoteError(errorMessage(e)));
+    ordersService.quote(selectedAddressId, method, productIds, direct?.qty).then((q) => live && setQuote(q), (e) => live && setQuoteError(errorMessage(e)));
     return () => { live = false; };
-  }, [selectedAddressId, method, cartItems.length, couponCode]);
-  const sum = checkoutSummary(quote, { subtotal: cartTotal, discount, couponCode });
+  }, [selectedAddressId, method, linesKey, couponCode]);
+  const sum = checkoutSummary(quote, { subtotal, discount: direct || route?.params?.productIds ? 0 : discount, couponCode: direct || route?.params?.productIds ? '' : couponCode });
   const total = sum.total;
   const eta = deliveryEta(quote);
   const ordered = expanded ? addresses : [...addresses].sort((a, b) => Number(b.id === selectedAddressId) - Number(a.id === selectedAddressId));
@@ -68,7 +75,7 @@ export default function CheckoutScreen({ navigation }: any) {
     if (placing) return;
     setPlacing(true);
     try {
-      const order = await placeOrder({ addressId: selectedAddressId, payment, expectedTotal: quote.totalAmount });
+      const order = await placeOrder({ addressId: selectedAddressId, payment, expectedTotal: quote.totalAmount, productIds, buyNowQty: direct?.qty });
       navigation.replace('OrderSuccess', { orderId: order.id });
     } catch (e) {
       setPlacing(false);

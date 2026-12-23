@@ -50,7 +50,7 @@ export const storeFilterCount = (f: StoreFilters) =>
 
 /** Filters that are applied on the phone (everything the API can't do) - or a non-default sort. */
 export const needsClientFilter = (f: StoreFilters) =>
-  f.minPrice > 0 || f.minRating > 0 || f.minDiscount > 0 || f.stores.length > 0 || f.inStock || f.sort !== 'recommended';
+  f.minPrice > 0 || f.maxPrice > 0 || f.minRating > 0 || f.minDiscount > 0 || f.stores.length > 0 || f.inStock || f.sort !== 'recommended';
 
 export const priceLabel = (n: number) => `Under ${formatMoney(n)}`;
 export const priceRangeLabel = (f: StoreFilters) =>

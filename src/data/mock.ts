@@ -100,7 +100,7 @@ export const facts = [
 
 export const faqs = [
   { q: 'How do I book a vet appointment?', a: 'Open Appointments and tap Book Appointment.' },
-  { q: 'How do I add a new pet?', a: 'On the Dashboard, tap Add New Pet in the My Pets section.' },
+  { q: 'How do I add a new pet?', a: 'On the Dashboard, tap Add Pet in Quick Actions.' },
   { q: 'Can I change my phone number?', a: 'No. Your registered phone number and email cannot be changed.' },
 ];
 

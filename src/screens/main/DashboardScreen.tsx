@@ -9,7 +9,7 @@ import QuickActions from "../../components/dashboard/QuickActions";
 import MyPetsSection, { SharedWithMeSection } from "../../components/dashboard/MyPetsSection";
 import TodaysSchedule from "../../components/dashboard/TodaysSchedule";
 import PetHealthOverview from "../../components/dashboard/PetHealthOverview";
-import OrdersOverview from "../../components/dashboard/OrdersOverview";
+// import OrdersOverview from "../../components/dashboard/OrdersOverview"; // My Orders block is off: it is a Quick Action now
 import { WonPetsAlert, toast } from "../../components/WonPetsAlert";
 import { useCart } from "../../context/CartContext";
 import { useAuth } from "../../context/AuthContext";
@@ -18,17 +18,18 @@ import { useManaged } from "../../context/ManagedContext";
 import { useSharedToday } from "../../hooks/useSharedToday";
 import { useChat } from "../../context/ChatContext";
 import { errorMessage } from "../../services/api";
+import { confirmDeletePet } from "../../utils/confirmDeletePet";
 import type { Appointment } from "../../data/mock";
 
 import { DashboardSkeleton } from "../../components/Skeletons";
 
-const orderCounts = (orders: { status: string }[]) => ({
-  Pending: orders.filter((o) => o.status === "Pending").length,
-  // shipped orders are still "in progress" on the dashboard
-  Processing: orders.filter((o) => o.status === "Processing" || o.status === "Shipped").length,
-  Delivered: orders.filter((o) => o.status === "Delivered").length,
-  Cancelled: orders.filter((o) => o.status === "Cancelled").length,
-});
+// const orderCounts = (orders: { status: string }[]) => ({
+//   Pending: orders.filter((o) => o.status === "Pending").length,
+//   // shipped orders are still "in progress" on the dashboard
+//   Processing: orders.filter((o) => o.status === "Processing" || o.status === "Shipped").length,
+//   Delivered: orders.filter((o) => o.status === "Delivered").length,
+//   Cancelled: orders.filter((o) => o.status === "Cancelled").length,
+// });
 
 const isCancelled = (st: string) => /cancel|reject|declin/i.test(st);
 
@@ -63,7 +64,7 @@ const pickNext = (list: Appointment[]): Appointment | null => {
 export default function DashboardScreen({ navigation, route }: any) {
   const { user } = useAuth();
   const completion = useProfileCompletion();
-  const { orders, refreshOrders } = useCart();
+  const { refreshOrders } = useCart(); // `orders` was only used by the My Orders block
   const {
     pets,
     appointments,
@@ -93,16 +94,6 @@ export default function DashboardScreen({ navigation, route }: any) {
   };
 
   const openPet = (id: string) => navigation.navigate("PetProfile", { id });
-
-  const handleDeletePet = async (pet: { id: string; name: string }) => {
-    const res = await WonPetsAlert.delete(
-      `Delete ${pet.name}?`,
-      `${pet.name}'s profile will be removed and its QR code will stop working. Past appointments and medical records are kept for your vets.`,
-      { confirmText: "Yes, delete" },
-    );
-    if (!res.isConfirmed) return;
-    if (await deletePet(pet.id)) toast.success(`${pet.name} was deleted`);
-  };
 
   const handleDeleteTask = async (task: ScheduleItem) => {
     const res = await WonPetsAlert.delete(
@@ -169,12 +160,13 @@ export default function DashboardScreen({ navigation, route }: any) {
         pets={pets}
         onOpen={(p) => openPet(p.id)}
         onEdit={(p) => navigation.navigate("AddPet", { id: p.id })}
-        onDelete={handleDeletePet}
+        onDelete={(p) => confirmDeletePet(p, deletePet)}
         onFavorite={(p) => {
           toggleFavorite(p.id);
           toast.success("Favorite updated.");
         }}
         onAdd={() => navigation.navigate("AddPet")}
+        onViewAll={() => navigation.navigate("Pets")}
       />
 
       {/* pets other owners shared with me, listed under my own (web Pets page lists them together) */}
@@ -194,8 +186,7 @@ export default function DashboardScreen({ navigation, route }: any) {
         completeTask={handleComplete}
         onDeleteTask={handleDeleteTask}
         onPauseTask={handlePauseTask}
-        onAddSchedule={() => navigation.navigate("ManageTasks")}
-        onOpenCalendar={() => navigation.navigate("Calendar")}
+        onAddSchedule={() => navigation.navigate("Care")}
         // a shared pet opens its shared page (Today / Health / Notes / Owner), my own pets open their profile
         onOpenPet={(p) => (shared.petIds.has(p.id) ? navigation.navigate("SharedPets", { petId: p.id }) : openPet(p.id))}
         initialPetId={route?.params?.petId}
@@ -207,12 +198,14 @@ export default function DashboardScreen({ navigation, route }: any) {
         onOpenPet={(p) => openPet(p.id)}
       />
 
+      {/* My Orders block commented out: open it from Quick Actions
       <OrdersOverview
         counts={orderCounts(orders)}
         onOpen={(filter) =>
           navigation.navigate("Orders", filter ? { filter } : undefined)
         }
       />
+      */}
       {/* mobile-only trim: the web "pet fact" card is left out of the dashboard */}
     </ScrollView>
   );

@@ -8,7 +8,7 @@ import { WonPetsAlert, toast } from '../../components/WonPetsAlert';
 import BottomSheet from '../../components/common/BottomSheet';
 import DateFields from '../../components/DateFields';
 import { Button } from '../../components/ui';
-import { AreaChart, Donut, LoadError, SMCard, SMCardHead, SMPills, SMStat, SMStatGrid, SMTitle, SM_PAD, SM_TINT, inr0, inrShort, numShort } from '../../components/storeManager/SMUI';
+import { AreaChart, Donut, LoadError, SMCard, SMCardHead, SMPills, SMStat, SMStatGrid, SMTitle, SM_PAD, SM_TINT, changeColor, changeLabel, inr0, inrShort, numShort } from '../../components/storeManager/SMUI';
 import { useRemote } from '../../hooks/useRemote';
 import { ReportQuery, ReportRange, Reports, smService } from '../../services/storeManager.service';
 import { useStoreManager } from '../../context/StoreManagerContext';
@@ -21,6 +21,18 @@ const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateStrin
 
 type Tab = 'revenue' | 'orders' | 'products' | 'customers';
 const TABS: { key: Tab; label: string }[] = [{ key: 'revenue', label: 'Revenue' }, { key: 'orders', label: 'Orders' }, { key: 'products', label: 'Products' }, { key: 'customers', label: 'Customers' }];
+type ViewMode = 'table' | 'chart';
+const VIEWS: { key: ViewMode; label: string }[] = [{ key: 'table', label: 'Table' }, { key: 'chart', label: 'Graphs' }];
+/** Column widths of the period table: period, revenue, orders, products sold, customers. */
+const COLS = [1.3, 1.6, 0.9, 0.8, 1.1];
+const TableRow = ({ cells, head, total }: { cells: (string | number)[]; head?: boolean; total?: boolean }) => (
+  <View className={cn('flex-row items-center px-3', head ? 'py-2 bg-primary-soft' : 'py-2.5 border-t border-line', total && 'bg-cream')}>
+    {cells.map((v, i) => (
+      <Text key={i} maxFontSizeMultiplier={1.1} numberOfLines={1} adjustsFontSizeToFit style={{ flex: COLS[i], textAlign: i ? 'right' : 'left' }}
+        className={head ? 'text-[10.5px] font-bold text-primary' : cn('text-[12px] text-ink', (total || i === 1) && 'font-extrabold')}>{v}</Text>
+    ))}
+  </View>
+);
 const csv = (v: unknown) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const stamp = () => new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -44,6 +56,8 @@ export default function SMReportsScreen() {
   const [period, setPeriod] = useState<ReportQuery>({ range: '30D' });
   const q = useRemote(() => smService.reports(period), [period.range, period.startDate, period.endDate], tick);
   const [tab, setTab] = useState<Tab>('revenue');
+  const [view, setView] = useState<ViewMode>('table');
+  const [newest, setNewest] = useState(true);
   const [customOpen, setCustomOpen] = useState(false);
   const [draft, setDraft] = useState({ startDate: '', endDate: '' });
   const today = localIso();
@@ -67,12 +81,19 @@ export default function SMReportsScreen() {
   const growth = (k: 'revenue' | 'orders' | 'products' | 'customers') => growthChipOf(r.growth[k]);
   const soldTotal = s.productsSold || r.topProducts.reduce((a, p) => a + p.sold, 0);
   const PIE = ['#F97316', '#8B5CF6', '#22C55E', '#3B82F6', '#EC4899', '#F59E0B'];
+  /* Top stats hidden
   const stats: SMStat[] = [
     { title: 'Revenue', value: inrShort(s.revenue), icon: 'cash', ...SM_TINT.orange, chip: growth('revenue') },
     { title: 'Orders', value: numShort(s.orders), icon: 'bag-check', ...SM_TINT.purple, chip: growth('orders') },
     { title: 'Products Sold', value: numShort(s.productsSold), icon: 'cube', ...SM_TINT.green, chip: growth('products') },
     { title: 'Customers', value: numShort(s.customers), icon: 'people', ...SM_TINT.blue, chip: growth('customers') },
   ];
+  */
+
+  // the table lists only the periods that had activity, like the web table
+  const active = r.monthly.filter((m) => m.revenue || m.orders || m.products || m.customers);
+  const rows = newest ? [...active].reverse() : active;
+  const change = r.growth[tab];
 
   const share = async (kind: 'text' | 'csv') => {
     if (!canExport) return WonPetsAlert.error('Upgrade required', "Report export isn't included in your current plan. Upgrade your plan to download reports.");
@@ -108,13 +129,18 @@ export default function SMReportsScreen() {
           <Text className={cn('text-[11.5px] font-bold', period.range === 'custom' ? 'text-white' : 'text-muted')}>{period.range === 'custom' ? periodLabel : 'Custom'}</Text>
         </Pressable>
       </View>
-      <SMStatGrid stats={stats} />
+      {/* <SMStatGrid stats={stats} /> */}
+      <SMPills value={view} onChange={setView} options={VIEWS} />
 
+      {view === 'chart' ? (<>
       <SMCard>
         <SMPills value={tab} onChange={setTab} options={TABS} />
         <View className="flex-row items-center justify-between mt-2.5 mb-1">
           <View><Text className="text-[13px] font-extrabold text-ink">{label} Overview</Text><Text className="text-[11px] text-muted">{r.granularity} report · {periodLabel}</Text></View>
-          <Text className="text-[18px] font-black text-ink">{total}</Text>
+          <View className="items-end">
+            <Text className="text-[18px] font-black text-ink">{total}</Text>
+            {change !== null && <Text style={{ color: changeColor(change) }} className="text-[10.5px] font-bold">{changeLabel(change)} vs previous</Text>}
+          </View>
         </View>
         {!hasAdvanced
           ? <Empty emoji="🔒" title="Advanced analysis is locked" body="Your plan shows the summary only. Upgrade your plan to see the trend chart and top products." />
@@ -139,6 +165,25 @@ export default function SMReportsScreen() {
           </View>
         ) : <Empty emoji="📦" title="No sales available" body="Nothing sold in this period." />}
       </SMCard>
+      </>) : (
+        <View className="bg-white rounded-2xl border border-line overflow-hidden">
+          <View className="flex-row items-center justify-between px-3 py-2.5">
+            <View><Text className="text-[13px] font-extrabold text-ink">{r.granularity} report</Text><Text className="text-[11px] text-muted">{periodLabel} · {rows.length} period{rows.length === 1 ? '' : 's'}</Text></View>
+            {hasAdvanced && (
+              <Pressable onPress={() => setNewest((v) => !v)} accessibilityRole="button" accessibilityLabel={`Sorted ${newest ? 'newest' : 'oldest'} first, tap to reverse`} className="flex-row items-center gap-1 rounded-xl border border-line px-2.5 py-1.5 active:bg-primary-soft">
+                <Ionicons name="swap-vertical" size={13} color={colors.primary} /><Text className="text-[11.5px] font-bold text-ink">{newest ? 'Newest' : 'Oldest'}</Text>
+              </Pressable>
+            )}
+          </View>
+          {!hasAdvanced
+            ? <Empty emoji="🔒" title="Advanced analysis is locked" body="Upgrade your plan to see the period table." />
+            : rows.length ? (<>
+              <TableRow head cells={['Period', 'Revenue', 'Orders', 'Sold', 'Customers']} />
+              {rows.map((m) => <TableRow key={m.month} cells={[m.month, inr0(m.revenue), m.orders, m.products, m.customers]} />)}
+              <TableRow total cells={['Total', inr0(s.revenue), s.orders, s.productsSold, s.customers]} />
+            </>) : <Empty emoji="📋" title="No data yet" body="Delivered orders in this period show up here." />}
+        </View>
+      )}
 
       <BottomSheet visible={customOpen} onClose={() => setCustomOpen(false)} title="Custom range"
         footer={<Button disabled={!!draftError} title="Apply" onPress={() => { setPeriod({ range: 'custom', ...draft }); setCustomOpen(false); }} />}>

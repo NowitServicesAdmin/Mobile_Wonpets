@@ -7,7 +7,7 @@ import { Avatar, Photo } from '../../components/Avatar';
 import { WishlistSkeleton } from '../../components/Skeletons';
 import { WonPetsAlert, toast } from '../../components/WonPetsAlert';
 import SearchBar from '../../components/common/SearchBar';
-import CustomDropdown from '../../components/CustomDropdown';
+import FilterDropdown from '../../components/common/FilterDropdown';
 import BottomSheet from '../../components/common/BottomSheet';
 import InfoGrid from '../../components/common/InfoField';
 import LoadMoreFooter from '../../components/LoadMoreFooter';
@@ -21,19 +21,20 @@ import { useSettings } from '../../context/SettingsContext';
 import { storeAddLock } from '../../utils/planLimits';
 import { promptUpgrade } from '../../components/storeManager/SMUI';
 
-type Icon = keyof typeof Ionicons.glyphMap;
 type Sort = 'newest' | 'name-asc' | 'name-desc' | 'price-asc' | 'price-desc' | 'stock-asc' | 'stock-desc';
-const SORTS: { key: Sort; label: string; icon: Icon }[] = [
-  { key: 'newest', label: 'Newest first', icon: 'time-outline' },
-  { key: 'name-asc', label: 'Name A → Z', icon: 'text-outline' },
-  { key: 'name-desc', label: 'Name Z → A', icon: 'text-outline' },
-  { key: 'price-asc', label: 'Price low → high', icon: 'arrow-up' },
-  { key: 'price-desc', label: 'Price high → low', icon: 'arrow-down' },
-  { key: 'stock-asc', label: 'Stock low → high', icon: 'arrow-up' },
-  { key: 'stock-desc', label: 'Stock high → low', icon: 'arrow-down' },
+const SORTS: { key: Sort; label: string }[] = [
+  { key: 'newest', label: 'Newest first' },
+  { key: 'name-asc', label: 'Name A → Z' },
+  { key: 'name-desc', label: 'Name Z → A' },
+  { key: 'price-asc', label: 'Price low → high' },
+  { key: 'price-desc', label: 'Price high → low' },
+  { key: 'stock-asc', label: 'Stock low → high' },
+  { key: 'stock-desc', label: 'Stock high → low' },
 ];
-const STATUS_OPTS = [{ value: '', label: 'All statuses' }, { value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }];
-const TYPE_OPTS = [{ value: '', label: 'All types' }, { value: 'product', label: 'Products' }, { value: 'pet', label: 'Pets' }];
+const FILTERS = [
+  { key: 'status', title: 'Status', icon: 'flag-outline' as const, allLabel: 'All statuses', options: [{ key: 'Active', label: 'Active' }, { key: 'Inactive', label: 'Inactive' }] },
+  { key: 'type', title: 'Type', icon: 'paw-outline' as const, allLabel: 'All types', options: [{ key: 'product', label: 'Products' }, { key: 'pet', label: 'Pets' }] },
+];
 
 /** Every product and pet listing in the store. Open with { category, categoryName } to show one category. */
 export default function SMProductsScreen({ navigation, route }: any) {
@@ -48,7 +49,6 @@ export default function SMProductsScreen({ navigation, route }: any) {
   const [typeF, setTypeF] = useState('');
   const [catF, setCatF] = useState('');
   const [sort, setSort] = useState<Sort>('newest');
-  const [sortOpen, setSortOpen] = useState(false);
   const [view, setView] = useState<SMProduct | null>(null);
   const [category, setCategory] = useState<{ id: string; name: string } | null>(route.params?.category ? { id: route.params.category, name: route.params.categoryName || 'Category' } : null);
 
@@ -94,6 +94,7 @@ export default function SMProductsScreen({ navigation, route }: any) {
   if (q.loading && !q.data) return <WishlistSkeleton />;
   if (q.error && !q.data) return <LoadError message={q.error} onRetry={q.reload} />;
 
+  /* Top stats hidden
   const stats: SMStat[] = [
     { title: 'Total Products', value: numShort(all.length), icon: 'cube', ...SM_TINT.purple },
     { title: 'Active', value: numShort(all.filter((p) => p.status === 'Active').length), icon: 'checkmark-circle', ...SM_TINT.green },
@@ -101,18 +102,21 @@ export default function SMProductsScreen({ navigation, route }: any) {
     { title: 'Out Of Stock', value: numShort(all.filter((p) => stockStatus(p.stock) === 'Out Of Stock').length), icon: 'close-circle', ...SM_TINT.red },
     { title: 'Pets In Store', value: numShort(all.filter((p) => p.itemType === 'pet' && p.status === 'Active').reduce((n, p) => n + p.stock, 0)), icon: 'paw', ...SM_TINT.amber },
   ];
-  const catOpts = [{ value: '', label: 'All categories' }, ...cats.map((c) => ({ value: c.id, label: c.name }))];
+  */
+  const catSection = { key: 'category', title: 'Category', icon: 'grid-outline' as const, allLabel: 'All categories', options: cats.map((c) => ({ key: c.id, label: c.name })) };
+  // "Newest first" is the default, so it is the section's "All" row and doesn't count as an active filter
+  const sortSection = { key: 'sort', title: 'Sort by', icon: 'swap-vertical-outline' as const, allLabel: SORTS[0].label, options: SORTS.slice(1).map(({ key, label }) => ({ key, label })) };
 
   const header = (
     <View className="gap-2.5 mb-0.5">
       <Text className="text-[11.5px] text-muted -mb-1">Manage your products and pets</Text>
-      <SMStatGrid stats={stats} cols={3} />
+      {/* <SMStatGrid stats={stats} cols={3} /> */}
       <View className="flex-row gap-2">
-        <View className="flex-1"><CustomDropdown value={statusF} onChange={setStatusF} options={STATUS_OPTS} searchable={false} title="Status" placeholder="All statuses" /></View>
-        <View className="flex-1"><CustomDropdown value={typeF} onChange={setTypeF} options={TYPE_OPTS} searchable={false} title="Type" placeholder="All types" /></View>
+        <View className="flex-1"><SearchBar value={search} onChangeText={setSearch} placeholder="Search products..." /></View>
+        <FilterDropdown title="Filter Products" sections={[...FILTERS, catSection, sortSection]}
+          value={{ status: statusF ? [statusF] : [], type: typeF ? [typeF] : [], category: catF ? [catF] : [], sort: sort === 'newest' ? [] : [sort] }}
+          onApply={(v) => { setStatusF(v.status?.[0] ?? ''); setTypeF(v.type?.[0] ?? ''); setCatF(v.category?.[0] ?? ''); setSort((v.sort?.[0] as Sort) ?? 'newest'); }} />
       </View>
-      <CustomDropdown value={catF} onChange={setCatF} options={catOpts} title="Category" placeholder="All categories" />
-      <SearchBar value={search} onChangeText={setSearch} placeholder="Search products..." trailing={{ icon: 'swap-vertical', label: 'Sort', onPress: () => setSortOpen(true) }} />
       {!!category && (
         <Pressable onPress={() => setCategory(null)} className="self-start flex-row items-center gap-1.5 bg-orange-100 rounded-full pl-3 pr-2 py-1">
           <Ionicons name="grid" size={13} color="#EA580C" />
@@ -166,18 +170,6 @@ export default function SMProductsScreen({ navigation, route }: any) {
         )}
       />
 
-      {/* sort */}
-      <BottomSheet visible={sortOpen} onClose={() => setSortOpen(false)} title="Sort products">
-        <View className="bg-white rounded-3xl border border-line overflow-hidden">
-          {SORTS.map((s, i) => (
-            <Pressable key={s.key} onPress={() => { setSort(s.key); setSortOpen(false); }} className={cn('flex-row items-center gap-3 px-4 py-3.5 active:bg-cream', i > 0 && 'border-t border-line')}>
-              <Ionicons name={s.icon} size={18} color={sort === s.key ? colors.primary : colors.muted} />
-              <Text className={cn('flex-1 text-[15px]', sort === s.key ? 'font-extrabold text-primary' : 'font-semibold text-ink')}>{s.label}</Text>
-              {sort === s.key && <Ionicons name="checkmark-circle" size={20} color={colors.primary} />}
-            </Pressable>
-          ))}
-        </View>
-      </BottomSheet>
 
       {/* details */}
       <BottomSheet visible={!!view} onClose={() => setView(null)} title={view?.name ?? ''} subtitle={view?.productId ? `ID: ${view.productId}` : undefined}

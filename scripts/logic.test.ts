@@ -74,10 +74,11 @@ assert.deepEqual(getNotificationTarget('/owner/pets/abc'), { name: 'PetProfile',
 assert.deepEqual(getNotificationTarget('/owner/dashboard/pets/abc'), { name: 'PetProfile', params: { id: 'abc' } });
 assert.deepEqual(getNotificationTarget('/collaborator/chat?ownerId=o1'), { name: 'Chat', params: { tab: 'collab', ownerId: 'o1' } });
 assert.deepEqual(getNotificationTarget('/owner/pets/shared/chat?ownerId=o2'), { name: 'Chat', params: { tab: 'collab', ownerId: 'o2' } });
-assert.deepEqual(getNotificationTarget('/collaborator/dashboard'), { name: 'Main', params: { screen: 'Dashboard' } });
+assert.deepEqual(getNotificationTarget('/collaborator/dashboard'), { name: 'Pets' });
 // a shared pet opens inside the user's own stack (no separate shared mode)
 assert.deepEqual(getNotificationTarget('/owner/pets/shared/pets/o1/p1'), { name: 'SharedPets', params: { ownerId: 'o1', petId: 'p1' } });
-assert.deepEqual(getNotificationTarget('/owner/pets/shared'), { name: 'Main', params: { screen: 'Dashboard' } });
+assert.deepEqual(getNotificationTarget('/owner/pets/shared'), { name: 'Pets' });
+assert.equal(searchPages('pet list', 'user')[0]?.go.name, 'Pets');
 // doctor: the web "Shared Pets" pages
 assert.deepEqual(resolveSearchTarget('/doctor/shared', 'doctor'), { name: 'SharedPets' });
 assert.deepEqual(resolveSearchTarget('/doctor/shared/overview', 'doctor'), { name: 'SharedPets' });
@@ -87,10 +88,10 @@ assert.deepEqual(getDoctorNotificationTarget({ actionUrl: '/doctor/shared/chat?o
 assert.deepEqual(getDoctorNotificationTarget({ actionUrl: '/doctor/shared/pets/o1/p1' }), { name: 'SharedPets', params: { ownerId: 'o1', petId: 'p1' } });
 // search pages: shared pets, care and pets are reachable for owners, shared pets for doctors; no "collaborator" role any more
 assert.equal(searchPages('shared', 'user')[0]?.go.name, 'SharedPets');
-assert.equal(searchPages('care', 'user')[0]?.go.name, 'ManageTasks');
+assert.equal(searchPages('care', 'user')[0]?.go.name, 'Care');
 assert.equal(searchPages('shared', 'doctor')[0]?.go.name, 'SharedPets');
 assert.equal(searchPages('shared', 'store_manager').length, 0);
-assert.deepEqual(getNotificationTarget('/care'), { name: 'ManageTasks' });
+assert.deepEqual(getNotificationTarget('/care'), { name: 'Care' });
 assert.equal(sharedByLabel('Priya'), 'Shared by Priya');
 assert.equal(sharedByLabel(''), 'Shared by owner');
 const appts = [
@@ -444,3 +445,9 @@ assert.equal(editState(visit).editable, false);
 assert.equal(plainText('<p>Ears <b>clean</b></p><ul><li>No mites</li></ul>'), 'Ears clean\n• No mites');
 assert.equal(plainText('a < b'), 'a < b');
 console.log('consultation tests passed');
+
+// price slider (Store + Resell filters)
+import { orderedRange } from '../src/utils/priceScale';
+assert.deepEqual(orderedRange(5000, 1000), { min: 1000, max: 5000 });
+assert.deepEqual(orderedRange(5000, 0), { min: 5000, max: 0 });
+console.log('price slider tests passed');

@@ -4,9 +4,10 @@ import { toast } from '../components/WonPetsAlert';
 import { useAuth } from './AuthContext';
 import { errorMessage } from '../services/api';
 import { AddressInput, addressService, cartService, CartLine, ordersService, wishlistService } from '../services/store.service';
+import { selectedLines, toggleLine } from '../utils/cartSelection';
 import { payWithRazorpay } from '../utils/razorpay';
 
-type PlaceOrderArgs = { addressId: string; payment: PaymentMethod; expectedTotal: number };
+type PlaceOrderArgs = { addressId: string; payment: PaymentMethod; expectedTotal: number; productIds: string[]; buyNowQty?: number };
 
 /** True once the first server answer (or failure) for that part has arrived - screens show a skeleton until then. */
 type Loaded = { cart: boolean; wishlist: boolean; addresses: boolean; orders: boolean };
@@ -24,6 +25,9 @@ type Ctx = {
   setQty: (productId: string, qty: number) => Promise<void>;
   removeFromCart: (productId: string) => Promise<void>;
   clearCart: () => Promise<void>;
+  /** Items ticked for checkout (always from one store); totals and coupons follow them. */
+  selectedIds: string[];
+  toggleSelected: (productId: string) => void;
   refreshCart: () => Promise<void>;
   refreshWishlist: () => Promise<void>;
 
@@ -85,10 +89,20 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const selectedRef = useRef('');
   selectedRef.current = selectedAddressId;
 
+  /* ---------- selection ---------- */
+  const [unticked, setUnticked] = useState<string[]>([]);
+  const cartRef = useRef(cartItems);
+  cartRef.current = cartItems;
+  const untickedRef = useRef(unticked);
+  untickedRef.current = unticked;
+  const idsOf = (lines: CartLine[]) => selectedLines(lines, untickedRef.current).map((l) => l.product.id);
+  const selectedIds = useMemo(() => selectedLines(cartItems, unticked).map((l) => l.product.id), [cartItems, unticked]);
+  const toggleSelected = (id: string) => setUnticked(toggleLine(cartItems, unticked, id));
+
   /* ---------- coupons ---------- */
-  const refreshCoupons = useCallback(async () => {
+  const refreshCoupons = useCallback(async (lines: CartLine[] = cartRef.current) => {
     try {
-      const c = await cartService.coupons();
+      const c = await cartService.coupons(idsOf(lines));
       setCouponCode(c.appliedCode);
       setDiscount(c.couponDiscount);
       setOffers(c.offers);
@@ -100,6 +114,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const refreshCart = useCallback(async () => {
     try {
       const { lines } = await cartService.get();
+      cartRef.current = lines;
       setCartItems(lines);
     } catch { /* keep what we have */ }
     await refreshCoupons();
@@ -159,7 +174,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const applyCoupon: Ctx['applyCoupon'] = async (code) => {
     try {
-      const c = await cartService.applyCoupon(code);
+      const c = await cartService.applyCoupon(code, selectedIds);
       setCouponCode(c.appliedCode);
       setDiscount(c.couponDiscount);
       setOffers(c.offers);
@@ -171,7 +186,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const removeCoupon: Ctx['removeCoupon'] = async () => {
     try {
-      const c = await cartService.removeCoupon();
+      const c = await cartService.removeCoupon(selectedIds);
       setCouponCode(c.appliedCode);
       setDiscount(c.couponDiscount);
       setOffers(c.offers);
@@ -179,6 +194,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       toast.error(errorMessage(e, 'Could not remove the coupon.'));
     }
   };
+
+  // ticking / unticking changes which coupons fit and what they save
+  const selectionKey = unticked.join(',');
+  useEffect(() => { if (cartRef.current.length) refreshCoupons(); }, [selectionKey, refreshCoupons]);
 
   /* ---------- wishlist ---------- */
   const wishlist = useMemo(() => wishlistProducts.map((p) => p.id), [wishlistProducts]);
@@ -244,13 +263,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   // Customers can't cancel a placed order (the server refuses it) - the store manager can.
 
-  const placeOrder: Ctx['placeOrder'] = async ({ addressId, payment, expectedTotal }) => {
+  const placeOrder: Ctx['placeOrder'] = async ({ addressId, payment, expectedTotal, productIds, buyNowQty }) => {
     let order: Order;
     if (payment === 'Cash on Delivery') {
-      order = await ordersService.placeCod(addressId, expectedTotal);
+      order = await ordersService.placeCod(addressId, expectedTotal, productIds, buyNowQty);
     } else {
       // 1) server creates the Razorpay order, 2) customer pays, 3) server verifies the payment and places the order
-      const init = await ordersService.initiateOnline(addressId, expectedTotal);
+      const init = await ordersService.initiateOnline(addressId, expectedTotal, productIds, buyNowQty);
       const paid = await payWithRazorpay({
         keyId: init.keyId,
         orderId: init.order.id,
@@ -259,11 +278,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         description: `Order of ${money(expectedTotal)} INR`,
         prefill: { name: user?.name, email: user?.email, contact: user?.phone },
       });
-      order = await ordersService.verifyOnline(paid);
+      order = await ordersService.verifyOnline({ ...paid, productIds, buyNowQty });
     }
     upsertOrder(order);
-    // the server empties the cart once the order is placed
-    setCartItems([]);
+    // the server removes only the ordered items from the cart
+    if (!buyNowQty) setCartItems((items) => items.filter((l) => !productIds.includes(l.product.id)));
     setCouponCode('');
     setDiscount(0);
     refreshOrders();
@@ -290,7 +309,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const value: Ctx = {
     loaded,
-    cartItems, cartCount, cartTotal, addToCart, setQty, removeFromCart, clearCart, refreshCart, refreshWishlist,
+    cartItems, cartCount, cartTotal, addToCart, setQty, removeFromCart, clearCart, selectedIds, toggleSelected, refreshCart, refreshWishlist,
     couponCode, discount, offers, applyCoupon, removeCoupon,
     wishlist, wishlistProducts, toggleWishlist,
     addresses, selectedAddressId, setSelectedAddressId, saveAddress, refreshAddresses,

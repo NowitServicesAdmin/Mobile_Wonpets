@@ -51,13 +51,13 @@ function resolveOwner(path?: string): SearchTarget | null {
   let m: RegExpMatchArray | null;
 
   if ((m = p.match(/^\/owner\/dashboard\/pets\/([^/]+)$/))) return { name: 'PetProfile', params: { id: m[1] } };
-  // pet pages moved to /owner/pets/:id; shared pets (and the old shared dashboard / overview) are listed on the Pets page = the dashboard
+  // pet pages moved to /owner/pets/:id; shared pets (and the old shared dashboard / overview) are listed on the Pets page
   if (p === '/owner/pets/shared/chat') return { name: 'Chat', params: { tab: 'collab', ...(q.ownerId ? { ownerId: q.ownerId } : {}) } };
-  // a shared pet opens its shared page; the list itself is part of the dashboard (the web lists them on the Pets page)
+  // a shared pet opens its shared page; the list itself is on the Pets page, like the web
   if ((m = p.match(/^\/owner\/pets\/shared\/pets\/([^/]+)\/([^/]+)$/))) return { name: 'SharedPets', params: { ownerId: m[1], petId: m[2] } };
-  if (p === '/owner/pets' || p === '/owner/pets/shared' || p === '/owner/pets/shared/overview') return tab('Dashboard');
+  if (p === '/owner/pets' || p === '/owner/pets/shared' || p === '/owner/pets/shared/overview') return { name: 'Pets' };
   if ((m = p.match(/^\/owner\/pets\/([^/]+)$/))) return { name: 'PetProfile', params: { id: m[1] } };
-  if (p === '/owner/care') return { name: 'ManageTasks' };
+  if (p === '/owner/care') return { name: 'Care' };
   if (p === '/owner/calendar') return /^\d{4}-\d{2}-\d{2}$/.test(q.date || '') ? { name: 'Calendar', params: { date: q.date } } : { name: 'Calendar' };
   if ((m = p.match(/^\/owner\/store\/product\/([^/]+)$/))) return { name: 'ProductDetail', params: { id: m[1] } };
   if ((m = p.match(/^\/owner\/store\/resell\/product\/([^/]+)$/))) return { name: 'ListingDetail', params: { id: m[1] } };

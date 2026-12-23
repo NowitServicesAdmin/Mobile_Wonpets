@@ -25,9 +25,9 @@ export const smTab = (screen: string, params?: object): SearchTarget => ({ name:
  */
 export const OWNER_PAGES: SearchPage[] = [
   { title: 'Dashboard', keywords: 'home pets my pets', icon: 'grid-outline', go: ownerTab('Dashboard') },
-  { title: 'Pets', keywords: 'my pets pet list', icon: 'paw-outline', go: ownerTab('Dashboard') },
+  { title: 'Pets', keywords: 'my pets pet list', icon: 'paw-outline', go: { name: 'Pets' } },
   { title: 'Shared Pets', keywords: 'shared with me collaborator pets owners', icon: 'people-outline', go: { name: 'SharedPets' } },
-  { title: 'Care', keywords: 'tasks care plan feeding medicine routine', icon: 'clipboard-outline', go: { name: 'ManageTasks' } },
+  { title: 'Care', keywords: 'tasks care plan feeding medicine routine', icon: 'clipboard-outline', go: { name: 'Care' } },
   { title: 'Calendar', keywords: 'schedule events dates reminders', icon: 'calendar-number-outline', go: { name: 'Calendar' } },
   { title: 'Appointments', keywords: 'vet visit booking consultation', icon: 'calendar-outline', go: ownerTab('Appointments') },
   { title: 'Book Appointment', keywords: 'new appointment schedule vet', icon: 'add-circle-outline', go: { name: 'BookAppointment' } },

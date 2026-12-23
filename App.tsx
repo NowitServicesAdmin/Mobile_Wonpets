@@ -1,3 +1,4 @@
+import './src/silenceWarnings';
 import './global.css';
 import './src/i18n/installTranslation'; // makes every <Text> translatable - must load before any screen renders
 import React from 'react';

@@ -97,15 +97,8 @@ export default function ProductDetailScreen({ route, navigation }: any) {
     if (await addToCart(p.id, qty)) toast.success('Added to cart');
     setBusy('');
   };
-  // Buy Now: put it in the cart, then go straight to checkout
-  const buyNow = async () => {
-    if (busy) return;
-    if (inCart) return navigation.navigate('Checkout'); // already in the cart: don't add it twice
-    setBusy('buy');
-    const ok = await addToCart(p.id, qty);
-    setBusy('');
-    if (ok) navigation.navigate('Checkout');
-  };
+  // Buy Now: only this item and quantity go to checkout; the cart is left as it is
+  const buyNow = () => navigation.navigate('Checkout', { buyNow: { product: p, qty } });
   const share = () => Share.share({ message: `${p.name} - ${inr(p.price)} on WonPets` }).catch(() => {});
 
   const rows: [string, string][] = [
@@ -239,16 +232,16 @@ export default function ProductDetailScreen({ route, navigation }: any) {
           <Button title="Contact the store to buy" className="flex-1" icon={<Ionicons name="call-outline" size={18} color="#fff" />} onPress={() => setContactOpen(true)} />
         ) : (
           <>
-            {!inCart && <View className="flex-row items-center gap-2 border-[1.5px] border-line rounded-2xl px-2.5 h-[50px]">
+            <View className="flex-row items-center gap-2 border-[1.5px] border-line rounded-2xl px-2.5 h-[50px]">
               <Pressable hitSlop={6} disabled={qty <= 1} onPress={() => setQty(qty - 1)} accessibilityLabel="Decrease quantity"><Ionicons name="remove" size={20} color={qty <= 1 ? '#C9BFB5' : colors.primary} /></Pressable>
               <Text className="text-base font-extrabold w-10 text-center">{qty}</Text>
               <Pressable hitSlop={6} disabled={qty >= maxQty} onPress={() => setQty(Math.min(maxQty, qty + 1))} accessibilityLabel="Increase quantity"><Ionicons name="add" size={20} color={qty >= maxQty ? '#C9BFB5' : colors.primary} /></Pressable>
-            </View>}
+            </View>
             <Pressable disabled={!!busy || (!inStock && !inCart)} onPress={inCart ? () => navigation.navigate('Cart') : add} className={cn('flex-1 h-[50px] flex-row items-center justify-center gap-1.5 rounded-2xl border-[1.5px] border-primary bg-primary-soft active:opacity-80', (!!busy || (!inStock && !inCart)) && 'opacity-50')}>
               {busy === 'cart' ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="cart-outline" size={18} color={colors.primary} />}
               <Text className="font-bold text-primary-dark" numberOfLines={1}>{inCart ? 'Go to Cart' : 'Add to Cart'}</Text>
             </Pressable>
-            <Pressable disabled={!!busy || (!inStock && !inCart)} onPress={buyNow} className={cn('flex-1 h-[50px] flex-row items-center justify-center gap-1.5 rounded-2xl bg-primary active:opacity-80', (!!busy || (!inStock && !inCart)) && 'opacity-50')}>
+            <Pressable disabled={!!busy || !inStock} onPress={buyNow} className={cn('flex-1 h-[50px] flex-row items-center justify-center gap-1.5 rounded-2xl bg-primary active:opacity-80', (!!busy || (!inStock && !inCart)) && 'opacity-50')}>
               {busy === 'buy' ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="flash" size={18} color="#fff" />}
               <Text className="font-bold text-white" numberOfLines={1}>Buy Now</Text>
             </Pressable>

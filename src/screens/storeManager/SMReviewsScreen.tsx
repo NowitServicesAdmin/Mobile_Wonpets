@@ -6,11 +6,17 @@ import { Empty, cn } from '../../components/ui';
 import { NotificationsSkeleton } from '../../components/Skeletons';
 import { toast } from '../../components/WonPetsAlert';
 import SearchBar from '../../components/common/SearchBar';
+import FilterDropdown from '../../components/common/FilterDropdown';
 import { Badge, LoadError, SMStat, SMStatGrid, SM_PAD, SM_TINT, fmtDayMonth, numShort } from '../../components/storeManager/SMUI';
 import { useRemote } from '../../hooks/useRemote';
 import { errorMessage } from '../../services/api';
 import { SMReview, smService } from '../../services/storeManager.service';
 import { useStoreManager } from '../../context/StoreManagerContext';
+
+const FILTERS = [
+  { key: 'status', title: 'Status', icon: 'flag-outline' as const, allLabel: 'All reviews', options: ['Pending', 'Approved', 'Rejected'].map((l) => ({ key: l, label: l })) },
+  { key: 'rating', title: 'Rating', icon: 'star-outline' as const, multi: true, allLabel: 'All ratings', options: ['5', '4', '3', '2', '1'].map((n) => ({ key: n, label: `${n} star${n === '1' ? '' : 's'}` })) },
+];
 
 const Stars = ({ value }: { value: number }) => (
   <View className="flex-row gap-0.5">
@@ -24,12 +30,16 @@ export default function SMReviewsScreen({ navigation }: any) {
   const q = useRemote(() => smService.reviews(), [], tick);
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const [filters, setFilters] = useState<Record<string, string[]>>({});
 
   const all = q.data?.reviews ?? [];
   const list = useMemo(() => {
     const k = search.trim().toLowerCase();
-    return all.filter((r) => !k || `${r.customer} ${r.product} ${r.text}`.toLowerCase().includes(k));
-  }, [all, search]);
+    return all.filter((r) =>
+      (!filters.status?.length || filters.status.includes(r.status)) &&
+      (!filters.rating?.length || filters.rating.includes(String(Math.round(r.rating)))) &&
+      (!k || `${r.customer} ${r.product} ${r.text}`.toLowerCase().includes(k)));
+  }, [all, search, filters]);
 
   const moderate = async (r: SMReview, approve: boolean) => {
     setBusy(`${r.id}:${approve}`);
@@ -44,12 +54,14 @@ export default function SMReviewsScreen({ navigation }: any) {
   if (q.loading && !q.data) return <NotificationsSkeleton />;
   if (q.error && !q.data) return <LoadError message={q.error} onRetry={q.reload} />;
   const s = q.data!.stats;
+  /* Top stats hidden
   const stats: SMStat[] = [
     { title: 'Average Rating', value: s.average ? `★ ${s.average}` : '—', icon: 'star', ...SM_TINT.amber },
     { title: 'Pending Reviews', value: numShort(s.pending), icon: 'time', ...SM_TINT.orange },
     { title: 'Approved Reviews', value: numShort(s.approved), icon: 'checkmark-circle', ...SM_TINT.green },
     { title: 'Rejected Reviews', value: numShort(s.rejected), icon: 'close-circle', ...SM_TINT.red },
   ];
+  */
 
   return (
     <FlatList
@@ -59,11 +71,16 @@ export default function SMReviewsScreen({ navigation }: any) {
       ListHeaderComponent={
         <View className="gap-2.5 mb-0.5">
           <Text className="text-[11.5px] text-muted -mb-1">Manage customer reviews and ratings</Text>
-          <SMStatGrid stats={stats} />
-          <SearchBar value={search} onChangeText={setSearch} placeholder="Search reviews..." />
+          {/* <SMStatGrid stats={stats} /> */}
+          <View className="flex-row gap-2">
+            <View className="flex-1"><SearchBar value={search} onChangeText={setSearch} placeholder="Search reviews..." /></View>
+            <FilterDropdown title="Filter Reviews" sections={FILTERS}
+              value={filters}
+              onApply={setFilters} />
+          </View>
         </View>
       }
-      ListEmptyComponent={<Empty emoji="⭐" title="No reviews found" body={all.length ? 'Try another search term' : 'Customer reviews of your products will appear here.'} />}
+      ListEmptyComponent={<Empty emoji="⭐" title="No reviews found" body={all.length ? 'Try another search or filter' : 'Customer reviews of your products will appear here.'} />}
       renderItem={({ item: r }) => (
         <View className="bg-white rounded-2xl border border-line p-3">
           <View className="flex-row items-center gap-2.5">

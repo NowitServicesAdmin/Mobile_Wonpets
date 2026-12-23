@@ -6,10 +6,10 @@ import { cn } from "../ui";
 import { Panel, PanelHeader } from "../doctor/DoctorUI";
 
 const quick = [
-  { label: "Appointments", icon: "calendar-outline", box: "bg-orange-100", fg: "#F97316", go: "BookAppointment" },
-  { label: "Products", icon: "bag-handle-outline", box: "bg-purple-soft", fg: colors.purple, go: "Store" },
-  { label: "Resell", icon: "pricetag-outline", box: "bg-pink-soft", fg: colors.pink, go: "Resell" },
-  { label: "Chat", icon: "chatbubble-outline", box: "bg-green-soft", fg: colors.green, go: "Chat" },
+  { label: "Calendar", icon: "calendar-outline", box: "bg-orange-100", fg: "#F97316", go: "Calendar" },
+  { label: "Care", icon: "clipboard-outline", box: "bg-green-soft", fg: colors.green, go: "Care" },
+  { label: "Add Pet", icon: "paw-outline", box: "bg-pink-soft", fg: colors.pink, go: "AddPet" },
+  { label: "My Orders", icon: "receipt-outline", box: "bg-purple-soft", fg: colors.purple, go: "Orders" },
 ] as const;
 
 type Props = { onGo: (screen: string) => void; onSupport: () => void };

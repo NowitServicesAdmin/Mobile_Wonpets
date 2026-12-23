@@ -15,14 +15,17 @@ type Props = {
   onEdit: (pet: Pet) => void;
   onDelete: (pet: Pet) => void;
   onFavorite: (pet: Pet) => void;
+  /** only used by the empty state */
   onAdd: () => void;
+  /** opens the Pets page */
+  onViewAll: () => void;
 };
 
 const miniBtn = 'w-8 h-8 rounded-full bg-white border border-line items-center justify-center active:opacity-70';
 const GAP = 10;
 
 /** Slim pet cards: photo + details on top, one footer row with chips and edit / delete. Tapping the top of a card opens the profile. */
-export default function MyPetsSection({ pets, onOpen, onEdit, onDelete, onFavorite, onAdd }: Props) {
+export default function MyPetsSection({ pets, onOpen, onEdit, onDelete, onFavorite, onAdd, onViewAll }: Props) {
   const { width } = useWindowDimensions();
   // screen padding (14 x 2) + panel padding (14 x 2) are subtracted; with several pets the next card peeks in from the right
   const inner = width - 56;
@@ -30,7 +33,7 @@ export default function MyPetsSection({ pets, onOpen, onEdit, onDelete, onFavori
 
   return (
     <Panel compact>
-      <PanelHeader compact icon="paw" tone="purple" title={`My Pets • ${pets.length}`} action="+ Add" onAction={onAdd} />
+      <PanelHeader compact icon="paw" tone="purple" title={`My Pets • ${pets.length}`} action="View All" onAction={onViewAll} />
       <FlatList
         data={pets}
         horizontal
