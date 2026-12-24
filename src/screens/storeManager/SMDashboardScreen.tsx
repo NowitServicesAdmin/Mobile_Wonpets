@@ -19,12 +19,12 @@ type Range = 'year' | '6m';
 
 /** Same six shortcuts, in the same order, as the web dashboard's "Quick Actions". */
 const QUICK: { title: string; icon: Icon; tint: keyof typeof SM_TINT; go: string }[] = [
-  { title: 'Add Product', icon: 'add-circle', tint: 'green', go: 'SMProducts' },
-  { title: 'Manage Inventory', icon: 'layers', tint: 'purple', go: 'SMInventory' },
-  { title: 'Manage Orders', icon: 'clipboard', tint: 'orange', go: 'SMOrders' },
-  { title: 'Create Offer', icon: 'pricetag', tint: 'red', go: 'SMOffers' },
-  { title: 'Sales Report', icon: 'bar-chart', tint: 'blue', go: 'SMReports' },
-  { title: 'Customers', icon: 'people', tint: 'green', go: 'SMCustomers' },
+  { title: 'Add ', icon: 'add-circle', tint: 'green', go: 'SMProducts' },
+  { title: 'Manage ', icon: 'layers', tint: 'purple', go: 'SMInventory' },
+  // { title: 'Manage Orders', icon: 'clipboard', tint: 'orange', go: 'SMOrders' },
+  // { title: 'Create Offer', icon: 'pricetag', tint: 'red', go: 'SMOffers' },
+  { title: 'Report', icon: 'bar-chart', tint: 'blue', go: 'SMReports' },
+  // { title: 'Customers', icon: 'people', tint: 'green', go: 'SMCustomers' },
 ];
 // web STATUS_COLORS
 const STATUS_COLORS: Record<string, string> = { Delivered: '#22C55E', Processing: '#F97316', Pending: '#FACC15', Shipped: '#8B5CF6' };
@@ -59,13 +59,13 @@ export default function SMDashboardScreen({ navigation }: any) {
   if (!d) return null;
 
   const g = d.growth;
-  const stats: SMStat[] = [
-    { title: 'Total Revenue', value: inrShort(d.stats.revenue), icon: 'wallet', ...SM_TINT.orange, chip: growthChip(g.revenue) },
-    { title: 'Total Orders', value: numShort(d.stats.totalOrders), icon: 'cart', ...SM_TINT.purple, chip: growthChip(g.orders) },
-    { title: 'Total Products', value: numShort(d.stats.totalProducts), icon: 'cube', ...SM_TINT.blue, chip: growthChip(g.products) },
-    { title: 'Total Customers', value: numShort(d.stats.totalCustomers), icon: 'people', ...SM_TINT.green, chip: growthChip(g.customers) },
-    { title: 'Low Stock Items', value: numShort(d.lowStock.length), icon: 'warning', ...SM_TINT.orange, chip: growthChip(g.lowStock) },
-  ];
+  // const stats: SMStat[] = [
+  //   { title: 'Total Revenue', value: inrShort(d.stats.revenue), icon: 'wallet', ...SM_TINT.orange, chip: growthChip(g.revenue) },
+  //   { title: 'Total Orders', value: numShort(d.stats.totalOrders), icon: 'cart', ...SM_TINT.purple, chip: growthChip(g.orders) },
+  //   { title: 'Total Products', value: numShort(d.stats.totalProducts), icon: 'cube', ...SM_TINT.blue, chip: growthChip(g.products) },
+  //   { title: 'Total Customers', value: numShort(d.stats.totalCustomers), icon: 'people', ...SM_TINT.green, chip: growthChip(g.customers) },
+  //   { title: 'Low Stock Items', value: numShort(d.lowStock.length), icon: 'warning', ...SM_TINT.orange, chip: growthChip(g.lowStock) },
+  // ];
 
   const statusRows = [
     { name: 'Delivered', value: d.orderStatus.delivered },
@@ -94,7 +94,21 @@ export default function SMDashboardScreen({ navigation }: any) {
       <ProfileCompletionCard completion={completion.data}
         onOpen={(focus) => navigation.navigate('SMProfile', { open: SM_SECTION[focus] ?? 'profile', at: Date.now() })} />
 
-      <SMStatGrid stats={stats} />
+      { /*<SMStatGrid stats={stats} />*/ }
+
+      {/* Quick actions */}
+      <SMCard>
+        {/* <SMCardHead title="Quick Actions" /> */}
+        <View className="flex-row flex-wrap gap-2">
+          {QUICK.map((q) => (
+            <Pressable key={q.title} onPress={() => navigation.navigate(q.go)} accessibilityRole="button" accessibilityLabel={q.title}
+              className="w-[31.8%] rounded-2xl border border-line bg-white py-2 items-center gap-1 active:bg-primary-soft">
+              <Ionicons name={q.icon} size={22} color={SM_TINT[q.tint].fg} />
+              <Text className="text-[10.5px] leading-[13px] font-semibold text-ink text-center px-0.5" numberOfLines={2}>{q.title}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </SMCard>
 
       {/* Sales overview */}
       <SMCard>
@@ -120,7 +134,7 @@ export default function SMDashboardScreen({ navigation }: any) {
       </SMCard>
 
       {/* Order status */}
-      <SMCard>
+      { /*<SMCard>
         <SMCardHead title="Order Status" />
         <View className="flex-row items-center gap-3">
           <Donut size={118} stroke={16} centerValue={totalOrders} centerLabel="Orders"
@@ -136,40 +150,7 @@ export default function SMDashboardScreen({ navigation }: any) {
           </View>
         </View>
       </SMCard>
-
-      {/* Recent orders */}
-      <SMCard>
-        <SMCardHead title="Recent Orders" action="View All" onAction={() => navigation.navigate('SMOrders')} />
-        {d.recentOrders.length ? (
-          <View>
-            {d.recentOrders.slice(0, 3).map((o) => (
-              <Pressable key={o.id} onPress={() => navigation.navigate('SMOrderDetail', { id: o.id })} accessibilityRole="button"
-                className="flex-row items-center gap-2.5 py-1.5 border-t border-line active:bg-primary-soft">
-                <View className="w-9 h-9 rounded-full bg-orange-100 items-center justify-center"><Text className="text-primary font-bold">{o.customer.name.charAt(0).toUpperCase()}</Text></View>
-                <View className="flex-1">
-                  <Text className="font-bold text-ink text-[13.5px]" numberOfLines={1}>{o.orderId}</Text>
-                  <Text className="text-[11.5px] text-muted" numberOfLines={1}>{o.customer.name}</Text>
-                </View>
-                <View className="items-end gap-0.5"><Text className="font-bold text-ink text-[13.5px]">{inrShort(o.total)}</Text><OrderBadge status={o.status} /></View>
-              </Pressable>
-            ))}
-          </View>
-        ) : <Empty emoji="🛒" title="No recent orders" />}
-      </SMCard>
-
-      {/* Quick actions */}
-      <SMCard>
-        <SMCardHead title="Quick Actions" />
-        <View className="flex-row flex-wrap gap-2">
-          {QUICK.map((q) => (
-            <Pressable key={q.title} onPress={() => navigation.navigate(q.go)} accessibilityRole="button" accessibilityLabel={q.title}
-              className="w-[31.8%] rounded-2xl border border-line bg-white py-2 items-center gap-1 active:bg-primary-soft">
-              <Ionicons name={q.icon} size={22} color={SM_TINT[q.tint].fg} />
-              <Text className="text-[10.5px] leading-[13px] font-semibold text-ink text-center px-0.5" numberOfLines={2}>{q.title}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </SMCard>
+ 
 
       {/* Active promotion */}
       <View className="rounded-2xl border border-line bg-orange-50 p-3">
@@ -215,6 +196,26 @@ export default function SMDashboardScreen({ navigation }: any) {
             );
           })}
         </View>
+      </SMCard>
+
+      {/* Recent orders */}
+      <SMCard>
+        <SMCardHead title="Recent Orders" action="View All" onAction={() => navigation.navigate('SMOrders')} />
+        {d.recentOrders.length ? (
+          <View>
+            {d.recentOrders.slice(0, 3).map((o) => (
+              <Pressable key={o.id} onPress={() => navigation.navigate('SMOrderDetail', { id: o.id })} accessibilityRole="button"
+                className="flex-row items-center gap-2.5 py-1.5 border-t border-line active:bg-primary-soft">
+                <View className="w-9 h-9 rounded-full bg-orange-100 items-center justify-center"><Text className="text-primary font-bold">{o.customer.name.charAt(0).toUpperCase()}</Text></View>
+                <View className="flex-1">
+                  <Text className="font-bold text-ink text-[13.5px]" numberOfLines={1}>{o.orderId}</Text>
+                  <Text className="text-[11.5px] text-muted" numberOfLines={1}>{o.customer.name}</Text>
+                </View>
+                <View className="items-end gap-0.5"><Text className="font-bold text-ink text-[13.5px]">{inrShort(o.total)}</Text><OrderBadge status={o.status} /></View>
+              </Pressable>
+            ))}
+          </View>
+        ) : <Empty emoji="🛒" title="No recent orders" />}
       </SMCard>
     </ScrollView>
   );

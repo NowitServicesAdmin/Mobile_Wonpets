@@ -208,10 +208,10 @@ export const settingsService = {
     const { data } = await api.get('/settings/faqs');
     return (data.faqs || []).map((f: any) => ({ q: f.question || f.q, a: f.answer || f.a })).filter((f: any) => f.q && f.a);
   },
-  async getContact(): Promise<{ email: string; phone: string; address: string } | null> {
+  async getContact(): Promise<{ email: string; phone: string; address: string; socials: Record<string, string> } | null> {
     const { data } = await api.get('/settings/contact');
     const c = data.contact;
-    return c ? { email: c.email || '', phone: c.phone || '', address: c.address || '' } : null;
+    return c ? { email: c.email || '', phone: c.phone || '', address: c.address || '', socials: c.socials || {} } : null;
   },
   /* region (country / time zone / currency) - stored on the user record, same calls as the web */
   async region() {

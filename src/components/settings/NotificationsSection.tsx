@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, LayoutAnimation, Platform, Pressable, Switch, Text, UIManager, View } from 'react-native';
+import { ActivityIndicator, LayoutAnimation, Pressable, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
 import { T, cn } from '../ui';
@@ -8,7 +8,6 @@ import { NOTIFICATION_GROUPS, NotificationPrefs, PrefGroup } from '../../data/se
 import { useSettings } from '../../context/SettingsContext';
 import { errorMessage } from '../../services/api';
 
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) UIManager.setLayoutAnimationEnabledExperimental(true);
 
 type SaveState = 'idle' | 'saving' | 'saved';
 type IconName = keyof typeof Ionicons.glyphMap;

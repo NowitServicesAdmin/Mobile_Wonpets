@@ -111,7 +111,7 @@ export type Invitation = { id: string; ownerName: string; emoji: string; photo?:
 // ---------- help ----------
 export const FAQS = [
   { q: 'How do I book a vet appointment?', a: 'Open Appointments and tap Book Appointment. Choose the visit type, doctor, date and time, then pay to confirm.' },
-  { q: 'How do I add a new pet?', a: 'On the Dashboard, tap Add New Pet in the My Pets section.' },
+  { q: 'How do I add a new pet?', a: 'On the Dashboard, tap Add Pet in Quick Actions.' },
   { q: 'Can I change my phone number or email?', a: 'No. Your registered phone number and email cannot be changed.' },
   { q: 'How does a collaborator get access to my pet?', a: 'Go to Settings > Collaborators and add them. Once they accept, they can view the selected pets for the dates you choose.' },
   { q: 'How do I cancel or reschedule an order or appointment?', a: 'Open the order or appointment and use the Cancel or Reschedule button.' },

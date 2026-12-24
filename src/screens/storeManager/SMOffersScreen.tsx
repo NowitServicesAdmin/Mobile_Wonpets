@@ -7,6 +7,7 @@ import { Avatar } from '../../components/Avatar';
 import { WishlistSkeleton } from '../../components/Skeletons';
 import { WonPetsAlert, toast } from '../../components/WonPetsAlert';
 import SearchBar from '../../components/common/SearchBar';
+import FilterDropdown from '../../components/common/FilterDropdown';
 import { Bar, LoadError, OfferBadge, RowAction, SMStat, SMStatGrid, SM_PAD, SM_TINT, fmtDayMonth, inrShort, numShort } from '../../components/storeManager/SMUI';
 import { useRemote } from '../../hooks/useRemote';
 import { errorMessage } from '../../services/api';
@@ -17,6 +18,10 @@ import { lockFor } from '../../utils/planLimits';
 import { promptUpgrade } from '../../components/storeManager/SMUI';
 
 export const THEME_COLORS: Record<string, string> = { orange: '#F97316', blue: '#3B82F6', green: '#22C55E', yellow: '#EAB308', red: '#EF4444', violet: '#8B5CF6' };
+
+const FILTERS = [
+  { key: 'status', title: 'Status', icon: 'flag-outline' as const, allLabel: 'All coupons', options: ['Active', 'Scheduled', 'Expired', 'Disabled'].map((l) => ({ key: l, label: l })) },
+];
 
 /** Coupons & Offers (web OffersPage): every coupon with its period, usage and an on/off switch. */
 export default function SMOffersScreen({ navigation }: any) {
@@ -31,12 +36,14 @@ export default function SMOffersScreen({ navigation }: any) {
   }, [], tick);
   const [search, setSearch] = useState('');
   const [toggling, setToggling] = useState<string | null>(null);
+  const [filters, setFilters] = useState<Record<string, string[]>>({});
 
   const all = q.data?.offers ?? [];
   const list = useMemo(() => {
     const k = search.trim().toLowerCase();
-    return all.filter((o) => (!k || `${o.code} ${o.title} ${o.highlight}`.toLowerCase().includes(k)));
-  }, [all, search]);
+    return all.filter((o) => (!filters.status?.length || filters.status.includes(o.status))
+      && (!k || `${o.code} ${o.title} ${o.highlight}`.toLowerCase().includes(k)));
+  }, [all, search, filters]);
 
   const toggle = async (o: SMOffer) => {
     setToggling(o.id);
@@ -56,12 +63,14 @@ export default function SMOffersScreen({ navigation }: any) {
   if (q.loading && !q.data) return <WishlistSkeleton />;
   if (q.error && !q.data) return <LoadError message={q.error} onRetry={q.reload} />;
   const s = q.data?.stats;
+  /* Top stats hidden
   const stats: SMStat[] = [
     { title: 'Active Offers', value: numShort(s?.active ?? all.filter((o) => o.status === 'Active').length), icon: 'pricetags', ...SM_TINT.green },
     { title: 'Scheduled', value: numShort(s?.scheduled ?? 0), icon: 'calendar', ...SM_TINT.blue },
     { title: 'Expired', value: numShort(s?.expired ?? 0), icon: 'time', ...SM_TINT.red },
     { title: 'Total Usage', value: numShort(s?.usage ?? 0), icon: 'bar-chart', ...SM_TINT.orange },
   ];
+  */
 
   return (
     <View className="flex-1 bg-cream">
@@ -71,16 +80,22 @@ export default function SMOffersScreen({ navigation }: any) {
         ListHeaderComponent={
           <View className="gap-2.5 mb-0.5">
             <Text className="text-[11.5px] text-muted -mb-1">Create and manage discount coupons</Text>
-            <SMStatGrid stats={stats} />
-            <View className="flex-row items-center gap-2">
+            {/* <SMStatGrid stats={stats} /> */}
+            <View className="flex-row gap-2">
               <View className="flex-1"><SearchBar value={search} onChangeText={setSearch} placeholder="Search coupons..." /></View>
-              <Pressable onPress={() => (offerLock.locked ? promptUpgrade(offerLock, navigation) : navigation.navigate('SMOfferForm'))} accessibilityRole="button" accessibilityLabel={offerLock.locked ? 'Create Coupon (plan limit reached)' : 'Create Coupon'} className={cn('flex-row items-center gap-1 rounded-xl px-3 h-11 active:opacity-80', offerLock.locked ? 'bg-gray-400' : 'bg-primary')}>
+              <FilterDropdown title="Filter Coupons" sections={FILTERS}
+                value={filters}
+                onApply={setFilters} />
+            </View>
+            <View className="flex-row items-center justify-between">
+              <Text className="text-[11.5px] text-muted">{numShort(list.length)} coupon{list.length === 1 ? '' : 's'}</Text>
+              <Pressable onPress={() => (offerLock.locked ? promptUpgrade(offerLock, navigation) : navigation.navigate('SMOfferForm'))} accessibilityRole="button" accessibilityLabel={offerLock.locked ? 'Create Coupon (plan limit reached)' : 'Create Coupon'} className={cn('flex-row items-center gap-1 rounded-xl px-3 h-9 active:opacity-80', offerLock.locked ? 'bg-gray-400' : 'bg-primary')}>
                 <Ionicons name={offerLock.locked ? 'lock-closed' : 'add'} size={17} color="#fff" /><Text className="text-white font-extrabold text-[12.5px]">Create</Text>
               </Pressable>
             </View>
           </View>
         }
-        ListEmptyComponent={<Empty emoji="🏷️" title={all.length ? 'No matching offers' : 'No offers yet'} body={all.length ? 'Try another search.' : 'Create a coupon to run a discount campaign.'} />}
+        ListEmptyComponent={<Empty emoji="🏷️" title={all.length ? 'No matching offers' : 'No offers yet'} body={all.length ? 'Try another search or filter.' : 'Create a coupon to run a discount campaign.'} />}
         renderItem={({ item: o }) => {
           const accent = THEME_COLORS[o.theme] ?? THEME_COLORS.orange;
           const used = o.maxUsage ? o.usedCount / o.maxUsage : 0;

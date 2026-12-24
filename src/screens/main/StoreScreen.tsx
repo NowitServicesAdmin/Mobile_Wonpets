@@ -9,6 +9,7 @@ import { CarouselSlide, Category, offersService, productsService } from '../../s
 import OfferCarousel, { OfferTarget } from '../../components/store/OfferCarousel';
 import StoreFilterSheet, { StoreFilters, noStoreFilters, storeFilterCount } from '../../components/store/StoreFilterSheet';
 import { SORT_OPTIONS, applyStoreFilters, hasPriceFilter, needsClientFilter, priceRangeLabel, sortStoreItems } from '../../utils/storeFilters';
+import PetContactSheet from '../../components/store/PetContactSheet';
 import LoadMoreFooter from '../../components/LoadMoreFooter';
 import { CategoryRowSkeleton, OfferCarouselSkeleton, ProductGridSkeleton } from '../../components/Skeletons';
 import { errorMessage } from '../../services/api';
@@ -20,13 +21,29 @@ import { VisualSearchItem } from '../../services/shared.service';
 import { Suggestion, useSuggestions } from '../../hooks/useSuggestions';
 import SuggestionDropdown from '../../components/common/SuggestionDropdown';
 import StoreHeader from '../../components/store/StoreHeader';
+import CategoryPills from '../../components/common/CategoryPills';
 import { inr } from '../../utils/orders';
 import { useAuth } from '../../context/AuthContext';
 
 export function ProductCard({ item, navigation }: { item: Product; navigation: any }) {
-  const { wishlist, toggleWishlist, addToCart } = useCart();
+  const { wishlist, toggleWishlist, addToCart, cartItems } = useCart();
+  const [adding, setAdding] = useState(false);
+  const [contact, setContact] = useState(false);
   const out = item.stock < 1;
+  const isPet = item.itemType === 'pet';
+  const inCart = !isPet && cartItems.some((l) => l.product.id === item.id);
+  const blocked = adding || (out && !inCart);
+  const action = isPet ? { icon: 'call-outline' as const, label: 'Contact' }
+    : inCart ? { icon: 'arrow-forward' as const, label: 'Go to cart' }
+    : { icon: 'cart-outline' as const, label: adding ? 'Adding…' : 'Add to cart' };
+  const onAction = async () => {
+    if (isPet) return setContact(true);
+    if (inCart) return navigation.navigate('Cart');
+    setAdding(true);
+    try { if (await addToCart(item.id)) toast.success('Added to cart'); } finally { setAdding(false); }
+  };
   return (
+    <View className="flex-1">
     <Pressable className="flex-1 bg-white rounded-3xl p-2.5 mb-3 gap-[3px] border border-orange-100 shadow-md shadow-orange-500/20 active:opacity-90" onPress={() => navigation.navigate('ProductDetail', { id: item.id })}>
       <View className="h-[120px] rounded-2xl bg-primary-soft items-center justify-center mb-1.5 overflow-hidden">
         {item.image ? <Image source={{ uri: item.image }} className="w-full h-full" resizeMode="contain" /> : <Text className="text-[56px]">{item.emoji}</Text>}
@@ -54,30 +71,23 @@ export function ProductCard({ item, navigation }: { item: Product; navigation: a
         <Text className="text-primary text-[19px] font-black">{inr(item.price)}</Text>
       </View>
       {item.mrp > item.price ? <Text className="text-muted text-[11px]">M.R.P.: <Text className="line-through">{inr(item.mrp)}</Text></Text> : <Text className="text-[11px] text-transparent">.</Text>}
-      <View className="flex-row items-center justify-between mt-0.5">
+      <View className="flex-row items-center gap-1 mt-0.5">
         {item.reviews > 0
-          ? <View className="flex-row items-center gap-1"><Ionicons name="star" size={13} color={colors.yellow} /><Text className={T.small}>{item.rating.toFixed(1)} ({item.reviews})</Text></View>
+          ? <><Ionicons name="star" size={13} color={colors.yellow} /><Text className={T.small}>{item.rating.toFixed(1)} ({item.reviews})</Text></>
           : <Text className={T.small}>No reviews</Text>}
-        <Pressable disabled={out} onPress={async () => { if (item.itemType === 'pet') return navigation.navigate('ProductDetail', { id: item.id }); if (await addToCart(item.id)) toast.success('Added to cart'); }} className={cn('w-[34px] h-[34px] rounded-full bg-primary items-center justify-center shadow-sm shadow-orange-500/40 active:bg-primary-dark', out && 'opacity-40')} accessibilityLabel="Add to cart"><Ionicons name="cart-outline" size={17} color="#fff" /></Pressable>
       </View>
+      <Pressable disabled={blocked} onPress={onAction} accessibilityRole="button" accessibilityLabel={action.label}
+        className={cn('mt-1.5 h-9 flex-row items-center justify-center gap-1.5 rounded-xl border active:opacity-80', inCart ? 'bg-primary-soft border-primary' : 'bg-primary border-primary', blocked && 'opacity-40')}>
+        <Ionicons name={action.icon} size={15} color={inCart ? colors.primary : '#fff'} />
+        <Text className={cn('text-[12.5px] font-extrabold', inCart ? 'text-primary' : 'text-white')}>{action.label}</Text>
+      </Pressable>
     </Pressable>
+    {contact && <PetContactSheet visible productId={item.id} petName={item.name} onClose={() => setContact(false)} />}
+    </View>
   );
 }
 
 const PAGE_SIZE = 12;
-
-/** Icon for a category tile - picked from the name, so new categories added by the admin still get a sensible icon. */
-const categoryIcon = (name: string): keyof typeof Ionicons.glyphMap => {
-  const n = name.toLowerCase();
-  if (/pet|dog|cat|bird|fish|reptile|aqua/.test(n)) return 'paw-outline';
-  if (/food|treat|nutri/.test(n)) return 'fast-food-outline';
-  if (/bed|sleep/.test(n)) return 'bed-outline';
-  if (/groom|shampoo|bath/.test(n)) return 'cut-outline';
-  if (/health|medic|care/.test(n)) return 'medkit-outline';
-  if (/toy|play/.test(n)) return 'football-outline';
-  if (/access|collar|leash/.test(n)) return 'ribbon-outline';
-  return 'pricetag-outline';
-};
 
 const orderedMainCategories = (categories: Category[]) => [
   ...categories.filter((c) => /^pets?$/i.test(c.name.trim())),
@@ -165,7 +175,7 @@ export default function StoreScreen({ navigation, route }: any) {
     try {
       const r = await productsService.list({
         page: p, limit: clientSide ? 200 : PAGE_SIZE, search, category: categoryId,
-        maxPrice: filters.maxPrice || undefined, storeManagerId: offerStore, onOffer: offerOnly || filters.onSale,
+        storeManagerId: offerStore, onOffer: offerOnly || filters.onSale,
       });
       if (id !== reqId.current) return; // a newer request replaced this one
       setItems((prev) => (append ? [...prev, ...r.items.filter((n) => !prev.some((x) => x.id === n.id))] : r.items));
@@ -175,7 +185,7 @@ export default function StoreScreen({ navigation, route }: any) {
       if (append) { setMoreFailed(true); toast.error(errorMessage(e)); }
       else { setItems([]); setFailed(true); toast.error(errorMessage(e)); }
     } finally { if (id === reqId.current) { setLoading(false); setLoadingMore(false); } }
-  }, [search, categoryId, filters.maxPrice, filters.onSale, offerStore, offerOnly, clientSide]);
+  }, [search, categoryId, filters.onSale, offerStore, offerOnly, clientSide]);
   // any change to search / filters starts again from page 1
   useEffect(() => { load(1); }, [load]);
 
@@ -292,30 +302,15 @@ export default function StoreScreen({ navigation, route }: any) {
             )}
 
             {catsLoading ? <CategoryRowSkeleton /> : (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
-                {[{ id: '', name: 'All' } as Category, ...orderedMains].map((c) => {
-                  const on = c.id ? filters.cat === c.id : !filters.cat;
-                  return (
-                    <Pressable key={c.id || 'all'} onPress={() => setFilters((f) => ({ ...f, cat: c.id && f.cat !== c.id ? c.id : null, sub: null }))} className={cn('flex-row items-center gap-1.5 px-3.5 py-2 rounded-full border', on ? 'border-primary bg-primary' : 'border-orange-100 bg-white')}>
-                      <Ionicons name={c.id ? categoryIcon(c.name) : 'grid-outline'} size={16} color={on ? '#fff' : colors.primary} />
-                      <Text className={cn('font-semibold text-[13px]', on ? 'text-white' : 'text-ink')}>{c.name}</Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
+              <CategoryPills
+                items={[{ id: '', name: 'All' }, ...orderedMains]}
+                activeId={filters.cat ?? ''}
+                onPress={(id) => setFilters((f) => ({ ...f, cat: id && f.cat !== id ? id : null, sub: null }))}
+              />
             )}
 
             {subs.length > 0 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
-                {[{ id: '', name: 'All' } as Category, ...subs].map((c) => {
-                  const on = (filters.sub ?? '') === c.id;
-                  return (
-                    <Pressable key={c.id || 'all'} onPress={() => setFilters((f) => ({ ...f, sub: c.id || null }))} className={cn('px-4 py-2 rounded-xl', on ? 'bg-primary' : 'bg-white border border-orange-100')}>
-                      <Text className={cn('text-sm font-semibold', on ? 'text-white' : 'text-ink')}>{c.name}</Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
+              <CategoryPills sub items={[{ id: '', name: 'All' }, ...subs]} activeId={filters.sub ?? ''} onPress={(id) => setFilters((f) => ({ ...f, sub: id || null }))} />
             )}
 
             {(hasPriceFilter(filters) || filters.onSale || filters.minRating > 0 || filters.minDiscount > 0 || filters.stores.length > 0 || filters.inStock || filters.sort !== 'recommended') && (
@@ -347,7 +342,7 @@ export default function StoreScreen({ navigation, route }: any) {
         }
         renderItem={({ item }) => <ProductCard item={item} navigation={navigation} />}
       />
-      <StoreFilterSheet visible={sheet} value={filters} categories={allCats} items={items} onClose={() => setSheet(false)} onApply={applyFilters} />
+      <StoreFilterSheet visible={sheet} value={filters} categories={allCats} items={items} storeManagerId={offerStore} onClose={() => setSheet(false)} onApply={applyFilters} />
     </View>
   );
 }

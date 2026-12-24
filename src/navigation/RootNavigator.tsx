@@ -13,7 +13,8 @@ import MainTabs from './MainTabs';
 import ProductDetailScreen from '../screens/main/ProductDetailScreen';
 import PetProfileScreen from '../screens/main/PetProfileScreen';
 import AddPetScreen from '../screens/main/AddPetScreen';
-import ManageTasksScreen from '../screens/main/ManageTasksScreen';
+import CareScreen from '../screens/main/CareScreen';
+import PetsScreen from '../screens/main/PetsScreen';
 import BookAppointmentScreen from '../screens/main/BookAppointmentScreen';
 import AppointmentDetailScreen from '../screens/main/AppointmentDetailScreen';
 import CartScreen from '../screens/main/CartScreen';
@@ -70,7 +71,8 @@ export default function RootNavigator() {
             <Stack.Screen name="ProductDetail" component={ProductDetailScreen} options={{ headerShown: false }} />
             <Stack.Screen name="PetProfile" component={PetProfileScreen} options={{ headerShown: true, title: 'Pet Profile', headerTintColor: colors.text }} />
             <Stack.Screen name="AddPet" component={AddPetScreen} options={{ headerShown: true, title: 'Add New Pet', headerTintColor: colors.text }} />
-            <Stack.Screen name="ManageTasks" component={ManageTasksScreen} options={{ headerShown: true, title: 'Manage Tasks', headerTintColor: colors.text }} />
+            <Stack.Screen name="Care" component={CareScreen} options={{ headerShown: true, title: 'Care', headerTintColor: colors.text }} />
+            <Stack.Screen name="Pets" component={PetsScreen} options={{ headerShown: true, title: 'My Pets', headerTintColor: colors.text }} />
             <Stack.Screen name="BookAppointment" component={BookAppointmentScreen} options={{ headerShown: true, title: 'Book Appointment', headerTintColor: colors.text }} />
             <Stack.Screen name="AppointmentDetail" component={AppointmentDetailScreen} options={{ headerShown: true, title: 'Appointment', headerTintColor: colors.text }} />
             <Stack.Screen name="VideoCall" component={VideoCallScreen} options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />

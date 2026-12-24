@@ -6,7 +6,7 @@ import { Empty, Gradient, cn } from '../../components/ui';
 import { DashboardSkeleton } from '../../components/Skeletons';
 import { toast } from '../../components/WonPetsAlert';
 import {
-  AreaChart, Donut, LoadError, SMCard, SMCardHead, SMTitle, SM_PAD, SM_TINT, Sparkline, changeColor, changeLabel, inr0, inrShort, numShort,
+  AreaChart, LoadError, SMCard, SMCardHead, SMTitle, SM_PAD, SM_TINT, Sparkline, changeColor, changeLabel, inr0, inrShort, numShort,
 } from '../../components/storeManager/SMUI';
 import { useRemote } from '../../hooks/useRemote';
 import { Earnings, smService } from '../../services/storeManager.service';
@@ -68,7 +68,7 @@ export default function SMEarningsScreen({ navigation }: any) {
           </Pressable>
         } />
 
-      {/* stat cards */}
+      {/* Top stat cards hidden
       <View className="flex-row flex-wrap gap-2">
         {CARDS.map((c, i) => {
           const s = d.stats[c.key];
@@ -89,6 +89,7 @@ export default function SMEarningsScreen({ navigation }: any) {
           );
         })}
       </View>
+      */}
 
       {/* revenue trend */}
       <SMCard>
@@ -125,57 +126,62 @@ export default function SMEarningsScreen({ navigation }: any) {
 
       {/* earnings breakdown */}
       <SMCard>
-        <SMCardHead title="Earnings Breakdown" caption="Revenue distribution" />
+        <SMCardHead title="Earnings Breakdown" caption="Where your revenue goes" />
         {breakdown.length ? (
-          <View className="flex-row items-center gap-3">
-            <Donut size={118} stroke={16} data={breakdown} centerValue={inrShort(breakdownTotal)} centerLabel="Total" />
-            <View className="flex-1 gap-1.5">
-              {breakdown.map((b) => (
-                <View key={b.label} className="flex-row items-center gap-1.5 rounded-xl border border-line px-2 py-1.5">
-                  <View style={{ backgroundColor: b.color }} className="w-2.5 h-2.5 rounded-full" />
-                  <View className="flex-1">
-                    <Text className="text-[11.5px] font-semibold text-ink" numberOfLines={1}>{b.label}</Text>
-                    <Text className="text-[10px] text-muted">{((b.value / (breakdownTotal || 1)) * 100).toFixed(1)}%</Text>
-                  </View>
-                  <Text className="text-[12px] font-bold text-ink" numberOfLines={1}>{inrShort(b.value)}</Text>
-                </View>
-              ))}
+          <View>
+            <Text className="text-[26px] leading-8 font-black text-ink">{inrShort(breakdownTotal)}</Text>
+            <Text className="text-[11px] text-muted">Total</Text>
+            <View className="flex-row h-3 rounded-full overflow-hidden bg-cream gap-0.5 mt-2.5 mb-1">
+              {breakdown.filter((x) => x.value > 0).map((x) => <View key={x.label} style={{ flex: x.value, backgroundColor: x.color }} />)}
             </View>
+            {breakdown.map((x, i) => (
+              <View key={x.label} className={cn('flex-row items-center gap-2.5 py-2.5', i > 0 && 'border-t border-line')}>
+                <View style={{ backgroundColor: x.color }} className="w-1.5 h-8 rounded-full" />
+                <Text className="flex-1 text-[13px] font-bold text-ink" numberOfLines={2}>{x.label}</Text>
+                <View className="items-end">
+                  <Text className="text-[14px] font-black text-ink">{inrShort(x.value)}</Text>
+                  <Text className="text-[11px] text-muted">{((x.value / (breakdownTotal || 1)) * 100).toFixed(1)}%</Text>
+                </View>
+              </View>
+            ))}
           </View>
         ) : <Empty emoji="🧾" title="Breakdown appears once you have delivered orders." />}
       </SMCard>
 
       {/* summary */}
       <SMCard>
-        <SMCardHead title="Summary" caption="Performance overview" right={<View className="rounded-full border border-line px-2 py-0.5"><Text className="text-[11px] font-bold text-primary">Last {range}d</Text></View>} />
-        <Gradient colorsArr={['#FF7A1A', '#F59E0B']} className="rounded-2xl p-3 overflow-hidden">
-          <View className="flex-row items-start justify-between">
-            <View>
-              <Text className="text-[11px] text-orange-50">Net Earnings</Text>
-              <Text className="text-[22px] font-black text-white">{inr0(sm.netEarnings)}</Text>
-            </View>
-            <View className="flex-row items-center gap-1 rounded-full bg-white/25 px-2 py-1">
-              <Ionicons name={(t.change ?? 0) < 0 ? 'trending-down' : 'trending-up'} size={12} color="#fff" />
-              <Text className="text-white text-[11px] font-bold">{changeLabel(t.change)}</Text>
+        <SMCardHead title="Summary" caption={`Performance over the last ${range} days`} />
+        <Gradient colorsArr={['#FF8A1F', '#FF6B00']} className="rounded-3xl p-4 overflow-hidden">
+          <View className="flex-row items-center justify-between">
+            <Text className="text-[13px] font-bold text-white">Net Earnings</Text>
+            <View className="flex-row items-center gap-1 rounded-full bg-white px-2.5 py-1">
+              <Ionicons name={(t.change ?? 0) < 0 ? 'trending-down' : 'trending-up'} size={12} color={changeColor(t.change)} />
+              <Text style={{ color: changeColor(t.change) }} className="text-[11px] font-bold">{changeLabel(t.change)}</Text>
             </View>
           </View>
-          <View className="flex-row justify-between mt-2 mb-1"><Text className="text-[11px] text-orange-50">Paid out</Text><Text className="text-[11px] font-bold text-white">{payoutPct}%</Text></View>
-          <View className="h-2 rounded-full bg-white/30 overflow-hidden"><View style={{ width: `${payoutPct}%` }} className="h-2 rounded-full bg-white" /></View>
-          <View className="flex-row justify-between mt-2">
-            <View><Text className="text-[11px] text-orange-50">Payouts</Text><Text className="text-white font-bold">{inrShort(sm.totalPayouts)}</Text></View>
-            <View className="items-end"><Text className="text-[11px] text-orange-50">Pending</Text><Text className="text-white font-bold">{inrShort(sm.pendingPayout)}</Text></View>
+          <Text numberOfLines={1} adjustsFontSizeToFit className="text-[32px] leading-10 font-black text-white mt-0.5">{inr0(sm.netEarnings)}</Text>
+          <View className="h-2 rounded-full bg-white/30 overflow-hidden mt-3"><View style={{ width: `${payoutPct}%` }} className="h-2 rounded-full bg-white" /></View>
+          <Text className="text-[11px] text-white mt-1.5">{payoutPct}% paid out</Text>
+          <View className="flex-row bg-white rounded-2xl mt-3 py-2.5">
+            {([['Paid out', sm.totalPayouts], ['Pending', sm.pendingPayout]] as const).map(([k, v], i) => (
+              <View key={k} className={cn('flex-1 items-center', i > 0 && 'border-l border-line')}>
+                <Text className="text-[11px] text-muted">{k}</Text>
+                <Text className="text-[16px] font-black text-ink">{inrShort(v)}</Text>
+              </View>
+            ))}
           </View>
         </Gradient>
-        <View className="flex-row flex-wrap gap-2 mt-2">
-          {tiles.map((x) => (
-            <View key={x.label} className="w-[48.6%] flex-row items-center gap-2 rounded-xl border border-line bg-white p-2">
-              <View style={{ backgroundColor: SM_TINT[x.tint].bg }} className="w-7 h-7 rounded-lg items-center justify-center"><Ionicons name={x.icon} size={14} color={SM_TINT[x.tint].fg} /></View>
-              <View className="flex-1"><Text className="text-[10px] text-muted" numberOfLines={1}>{x.label}</Text><Text className="text-[14px] font-bold text-ink" numberOfLines={1}>{x.value}</Text></View>
+        <View className="mt-2">
+          {tiles.map((x, i) => (
+            <View key={x.label} className={cn('flex-row items-center gap-3 py-2.5', i > 0 && 'border-t border-line')}>
+              <View style={{ backgroundColor: SM_TINT[x.tint].bg }} className="w-9 h-9 rounded-xl items-center justify-center"><Ionicons name={x.icon} size={17} color={SM_TINT[x.tint].fg} /></View>
+              <Text className="flex-1 text-[13px] font-semibold text-muted">{x.label}</Text>
+              <Text className="text-[15px] font-black text-ink">{x.value}</Text>
             </View>
           ))}
         </View>
-        <Pressable onPress={() => navigation.navigate('SMReports')} accessibilityRole="button" className="flex-row items-center justify-center gap-1.5 rounded-xl bg-slate-900 py-2.5 mt-2 active:opacity-80">
-          <Text className="text-white font-bold text-[13px]">View Detailed Report</Text><Ionicons name="arrow-forward" size={14} color="#fff" />
+        <Pressable onPress={() => navigation.navigate('SMReports')} accessibilityRole="button" className="flex-row items-center justify-center gap-1 rounded-2xl bg-primary-soft h-11 mt-2 active:opacity-80">
+          <Text className="text-primary font-extrabold text-[13px]">View detailed report</Text><Ionicons name="chevron-forward" size={15} color={colors.primary} />
         </Pressable>
       </SMCard>
     </ScrollView>

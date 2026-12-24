@@ -197,6 +197,10 @@ export const careService = {
     const { data } = await api.put(`/care/${id}`, payload);
     return mapCare(data.activity || data.care || data);
   },
+  /** 'pending' | 'in_progress' | 'completed' - web updateCareActivityStatus */
+  async setStatus(id: string, status: string) {
+    await api.patch(`/care/${id}/status`, { status });
+  },
   async remove(id: string) {
     await api.delete(`/care/${id}`);
   },

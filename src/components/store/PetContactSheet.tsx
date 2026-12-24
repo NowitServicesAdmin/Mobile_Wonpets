@@ -11,8 +11,8 @@ import { toast } from '../WonPetsAlert';
 type Contact = { petName: string; storeName: string; phone: string; email: string; petCount: number };
 
 /**
- * Live pets aren't bought in the app: this modal shows the store manager's phone and email with
- * Call / WhatsApp / Email buttons (same as the web "Contact Store Manager" modal).
+ * Live pets aren't bought in the app: this modal offers Call / WhatsApp / Send mail
+ * buttons. The store manager's number and email address are not written out.
  */
 export default function PetContactSheet({ visible, productId, petName, onClose }: { visible: boolean; productId: string; petName?: string; onClose: () => void }) {
   const [c, setC] = useState<Contact | null>(null);
@@ -57,19 +57,13 @@ export default function PetContactSheet({ visible, productId, petName, onClose }
                 <View className="flex-1"><Text className="font-bold text-ink">{c.storeName}</Text><Text className={T.small}>{c.petCount} {c.petCount === 1 ? 'pet' : 'pets'} in this store</Text></View>
               </View>
               {!!c.phone && (
-                <View className="gap-2">
-                  <View><Text className={T.small}>Phone</Text><Text className="font-bold text-ink">{c.phone}</Text></View>
-                  <View className="flex-row gap-2">
-                    <Action icon="call" label="Call" bg={colors.primary} onPress={() => open(`tel:${c.phone}`, 'the dialer')} />
-                    <Action icon="logo-whatsapp" label="WhatsApp" bg="#22C55E" onPress={() => open(`https://wa.me/${digits}?text=${text}`, 'WhatsApp')} />
-                  </View>
+                <View className="flex-row gap-2">
+                  <Action icon="call" label="Call" bg={colors.primary} onPress={() => open(`tel:${c.phone}`, 'the dialer')} />
+                  <Action icon="logo-whatsapp" label="WhatsApp" bg="#22C55E" onPress={() => open(`https://wa.me/${digits}?text=${text}`, 'WhatsApp')} />
                 </View>
               )}
               {!!c.email && (
-                <View className="gap-2">
-                  <View><Text className={T.small}>Email</Text><Text className="font-bold text-ink" numberOfLines={1}>{c.email}</Text></View>
-                  <View className="flex-row"><Action icon="mail" label="Send email" bg="#3B82F6" onPress={() => open(`mailto:${c.email}?subject=${encodeURIComponent(`Enquiry about ${c.petName || petName || 'a pet'}`)}&body=${text}`, 'your mail app')} /></View>
-                </View>
+                <View className="flex-row"><Action icon="mail" label="Send mail" bg="#3B82F6" onPress={() => open(`mailto:${c.email}?subject=${encodeURIComponent(`Enquiry about ${c.petName || petName || 'a pet'}`)}&body=${text}`, 'your mail app')} /></View>
               )}
               {!c.phone && !c.email && <Text className={T.body}>This store hasn't shared contact details yet.</Text>}
             </View>

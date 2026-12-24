@@ -66,19 +66,19 @@ export default function SMInventoryScreen({ navigation }: any) {
   if (q.error && !q.data) return <LoadError message={q.error} onRetry={q.reload} />;
 
   const active = all.filter((p) => p.status === 'Active');
-  const stats: SMStat[] = [
-    { title: 'Total Products', value: numShort(all.length), icon: 'cube', ...SM_TINT.blue },
-    { title: 'In Stock', value: numShort(active.filter((p) => p.stock > LOW_STOCK_LIMIT).length), icon: 'checkmark-circle', ...SM_TINT.green },
-    { title: 'Low Stock', value: numShort(active.filter((p) => p.stock > 0 && p.stock <= LOW_STOCK_LIMIT).length), icon: 'warning', ...SM_TINT.orange },
-    { title: 'Out Of Stock', value: numShort(active.filter((p) => p.stock === 0).length), icon: 'close-circle', ...SM_TINT.red },
-    { title: 'Inactive', value: numShort(all.filter((p) => p.status === 'Inactive').length), icon: 'pause-circle', ...SM_TINT.slate },
-  ];
+  // const stats: SMStat[] = [
+  //   { title: 'Total Products', value: numShort(all.length), icon: 'cube', ...SM_TINT.blue },
+  //   { title: 'In Stock', value: numShort(active.filter((p) => p.stock > LOW_STOCK_LIMIT).length), icon: 'checkmark-circle', ...SM_TINT.green },
+  //   { title: 'Low Stock', value: numShort(active.filter((p) => p.stock > 0 && p.stock <= LOW_STOCK_LIMIT).length), icon: 'warning', ...SM_TINT.orange },
+  //   { title: 'Out Of Stock', value: numShort(active.filter((p) => p.stock === 0).length), icon: 'close-circle', ...SM_TINT.red },
+  //   { title: 'Inactive', value: numShort(all.filter((p) => p.status === 'Inactive').length), icon: 'pause-circle', ...SM_TINT.slate },
+  // ];
   const alerts = active.filter((p) => p.stock <= LOW_STOCK_LIMIT).sort((a, b) => a.stock - b.stock);
 
   const header = (
     <View className="gap-2.5 mb-0.5">
       <Text className="text-[11.5px] text-muted -mb-1">Monitor and manage your inventory</Text>
-      <SMStatGrid stats={stats} cols={3} />
+      {/* <SMStatGrid stats={stats} cols={3} /> */}
       <SMCard>
         <SMCardHead title="Inventory Alerts" right={<Badge label={`${alerts.length} Critical Items`} tone="red" />} />
         {alerts.length ? alerts.slice(0, 5).map((p) => (

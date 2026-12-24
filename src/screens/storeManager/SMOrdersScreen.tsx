@@ -6,7 +6,7 @@ import { Empty, cn } from '../../components/ui';
 import { OrdersSkeleton } from '../../components/Skeletons';
 import { toast } from '../../components/WonPetsAlert';
 import SearchBar from '../../components/common/SearchBar';
-import CustomDropdown from '../../components/CustomDropdown';
+import FilterDropdown from '../../components/common/FilterDropdown';
 import DateFields from '../../components/DateFields';
 import LoadMoreFooter from '../../components/LoadMoreFooter';
 import { LoadError, OrderBadge, SMStat, SMStatGrid, SM_PAD, SM_TINT, fmtDayMonth, inrShort, numShort, palette } from '../../components/storeManager/SMUI';
@@ -20,10 +20,11 @@ type Icon = keyof typeof Ionicons.glyphMap;
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Same options as the web Orders filters. */
-const STATUS_OPTIONS = ['All Orders', 'Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'].map((l) => ({ label: l, value: l === 'All Orders' ? 'All' : l }));
-const DATE_PRESETS = [
-  { value: 'all', label: 'All time' }, { value: 'today', label: 'Today' }, { value: '7d', label: 'Last 7 days' },
-  { value: '30d', label: 'Last 30 days' }, { value: '90d', label: 'Last 90 days' }, { value: 'custom', label: 'Custom range' },
+const FILTERS = [
+  { key: 'status', title: 'Status', icon: 'flag-outline' as const, allLabel: 'All orders', options: ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'].map((l) => ({ key: l, label: l })) },
+  { key: 'date', title: 'Date range', icon: 'calendar-outline' as const, allLabel: 'All time', options: [
+    { key: 'today', label: 'Today' }, { key: '7d', label: 'Last 7 days' }, { key: '30d', label: 'Last 30 days' }, { key: '90d', label: 'Last 90 days' }, { key: 'custom', label: 'Custom range' },
+  ] },
 ];
 type DateRange = { preset: string; from: string; to: string };
 
@@ -76,6 +77,7 @@ export default function SMOrdersScreen({ navigation, route }: any) {
   if (data.loading && !data.data) return <OrdersSkeleton />;
   if (data.error && !data.data) return <LoadError message={data.error} onRetry={data.reload} />;
 
+  /* Top stats hidden
   const stats: SMStat[] = [
     { title: 'Pending', value: numShort(s?.pending ?? 0), icon: 'time', ...SM_TINT.orange },
     { title: 'Processing', value: numShort(s?.processing ?? 0), icon: 'clipboard', ...SM_TINT.purple },
@@ -84,17 +86,21 @@ export default function SMOrdersScreen({ navigation, route }: any) {
     { title: 'Revenue', value: inrShort(s?.revenue ?? 0), icon: 'cash', ...SM_TINT.blue },
     { title: 'Total Orders', value: numShort(s?.totalOrders ?? 0), icon: 'albums', ...SM_TINT.amber },
   ];
+  */
 
   const header = (
     <View className="gap-2.5 mb-0.5">
       <Text className="text-[11.5px] text-muted -mb-1">View and manage customer orders</Text>
-      <SMStatGrid stats={stats} cols={3} />
-      <View className="flex-row items-center gap-2">
-        <View className="flex-1"><CustomDropdown value={status} onChange={setStatus} options={STATUS_OPTIONS} searchable={false} title="Filter by status" placeholder="All Orders" /></View>
-        <View className="flex-1"><CustomDropdown value={range.preset} onChange={(preset) => setRange({ preset, from: '', to: '' })} options={DATE_PRESETS} searchable={false} title="Select date range" placeholder="Select date range" /></View>
-        <Pressable onPress={exportCsv} accessibilityRole="button" accessibilityLabel="Export orders" className="w-11 h-11 rounded-xl bg-primary items-center justify-center active:opacity-80">
-          <Ionicons name="download-outline" size={18} color="#fff" />
-        </Pressable>
+      {/* <SMStatGrid stats={stats} cols={3} /> */}
+      <View className="flex-row gap-2">
+        <View className="flex-1"><SearchBar value={q} onChangeText={setQ} placeholder="Search orders..." /></View>
+        <FilterDropdown title="Filter Orders" sections={FILTERS}
+          value={{ status: status === 'All' ? [] : [status], date: range.preset === 'all' ? [] : [range.preset] }}
+          onApply={(v) => {
+          setStatus(v.status?.[0] ?? 'All');
+          const preset = v.date?.[0] ?? 'all';
+          setRange((r) => (r.preset === preset ? r : { preset, from: '', to: '' }));
+        }} />
       </View>
       {range.preset === 'custom' && (
         <View className="flex-row gap-2">
@@ -102,7 +108,12 @@ export default function SMOrdersScreen({ navigation, route }: any) {
           <View className="flex-1"><DateFields label="To" value={range.to} onChange={(to) => setRange((r) => ({ ...r, to }))} /></View>
         </View>
       )}
-      <SearchBar value={q} onChangeText={setQ} placeholder="Search by Order ID or Customer..." />
+      <View className="flex-row items-center justify-between">
+        <Text className="text-[11.5px] text-muted">{numShort(list.length)} order{list.length === 1 ? '' : 's'}</Text>
+        <Pressable onPress={exportCsv} accessibilityRole="button" accessibilityLabel="Export orders" className="flex-row items-center gap-1 rounded-xl bg-primary px-3 h-9 active:opacity-80">
+          <Ionicons name="download-outline" size={15} color="#fff" /><Text className="text-white font-extrabold text-[12.5px]">Export</Text>
+        </Pressable>
+      </View>
     </View>
   );
 
