@@ -3,7 +3,6 @@ import { Pressable, RefreshControl, ScrollView, Share, Text, View } from 'react-
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
 import { Button, Empty, cn } from '../../components/ui';
-import SegmentedTabs from '../../components/common/SegmentedTabs';
 import BottomSheet from '../../components/common/BottomSheet';
 import DateFields from '../../components/DateFields';
 import { SkeletonScreen, Skeleton } from '../../components/Skeletons';
@@ -18,12 +17,15 @@ import { inr } from '../../utils/orders';
 
 type Icon = keyof typeof Ionicons.glyphMap;
 
-/** Same four presets as the web Earnings page, plus the custom range behind the calendar button. */
 const RANGES: { key: Exclude<EarningsRange, 'custom'>; label: string }[] = [
   { key: 'week', label: 'This Week' },
   { key: 'month', label: 'This Month' },
   { key: '3months', label: 'Last 3 Months' },
   { key: 'year', label: 'This Year' },
+];
+const METRICS: { key: 'revenue' | 'appointments'; label: string; icon: Icon }[] = [
+  { key: 'revenue', label: 'Revenue', icon: 'bar-chart' },
+  { key: 'appointments', label: 'Appointments', icon: 'calendar-outline' },
 ];
 const PIE_COLORS = ['#F97316', '#22C55E', '#8B5CF6', '#3B82F6', '#F59E0B'];
 const SOURCE_ICON: Record<string, Icon> = { consultation: 'medkit', followup: 'calendar', careplan: 'heart', collaboration: 'people' };
@@ -42,29 +44,30 @@ const istDay = (raw: string) => {
 function GrowthBadge({ value }: { value: number }) {
   const up = value >= 0;
   return (
-    <View className={cn('flex-row items-center gap-0.5 rounded-full px-2 py-0.5 self-start', up ? 'bg-green-100' : 'bg-red-100')}>
-      <Ionicons name={up ? 'trending-up' : 'trending-down'} size={11} color={up ? '#16A34A' : '#EF4444'} />
-      <Text className={cn('text-[11px] font-semibold', up ? 'text-green-600' : 'text-red-500')}>{up ? '+' : ''}{value}%</Text>
+    <View className={cn('flex-row items-center gap-1 rounded-full px-2 py-0.5 self-start', up ? 'bg-green-100' : 'bg-red-100')}>
+      <Ionicons name={up ? 'trending-up' : 'trending-down'} size={12} color={up ? '#16A34A' : '#EF4444'} />
+      <Text className={cn('text-[11px] font-bold', up ? 'text-green-600' : 'text-red-500')}>{up ? '+' : ''}{value}%</Text>
     </View>
   );
 }
 
-/** Compact tile: icon + title on one line, value, then growth / hint. Two per row. */
-function StatCard({ title, value, icon, tone, children, className }: { title: string; value: string | number; icon: Icon; tone: DTone; children?: React.ReactNode; className?: string }) {
+/** White card with a soft circle in the bottom-right corner, optionally holding a faded icon. */
+function StatCard({ title, value, icon, tone, mark, children }: { title: string; value: string | number; icon: Icon; tone: DTone; mark?: Icon; children?: React.ReactNode }) {
   const t = TONES[tone];
   return (
-    <View className={cn('w-[48.8%] bg-white rounded-2xl border border-line p-3', className)}>
+    <View className="w-[48.8%] bg-white rounded-3xl border border-line p-3 overflow-hidden">
+      <View style={{ position: 'absolute', right: -34, bottom: -40, width: 104, height: 104, borderRadius: 52, backgroundColor: t.fg, opacity: 0.06 }} />
+      {!!mark && <Ionicons name={mark} size={30} color={t.fg} style={{ position: 'absolute', right: 12, bottom: 12, opacity: 0.35 }} />}
       <View className="flex-row items-center gap-2">
-        <View className={cn('w-8 h-8 rounded-full items-center justify-center', t.soft)}><Ionicons name={icon} size={15} color={t.fg} /></View>
-        <Text maxFontSizeMultiplier={1.1} className="flex-1 text-[11px] font-semibold text-slate-600" numberOfLines={1}>{title}</Text>
+        <View className={cn('w-9 h-9 rounded-full items-center justify-center', t.soft)}><Ionicons name={icon} size={17} color={t.fg} /></View>
+        <Text maxFontSizeMultiplier={1.1} className="flex-1 text-[12px] font-bold text-slate-600" numberOfLines={1} adjustsFontSizeToFit>{title}</Text>
       </View>
-      <Text maxFontSizeMultiplier={1.1} className="text-[20px] font-black text-slate-900 mt-1.5" numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-      <View className="mt-1 h-5 flex-row items-center gap-1">{children}</View>
+      <Text maxFontSizeMultiplier={1.1} className="text-[23px] font-black text-slate-900 mt-1.5" numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <View className="mt-1 h-6 flex-row items-center">{children}</View>
     </View>
   );
 }
 
-/** Small fixed-size insight tile (icon chip, value, label) - four fit in a 2x2 block. */
 function Insight({ icon, tone, value, valueClass = 'text-slate-900', label, sub }: { icon: Icon; tone: DTone; value: string | number; valueClass?: string; label: string; sub?: string }) {
   const t = TONES[tone];
   return (
@@ -79,13 +82,12 @@ function Insight({ icon, tone, value, valueClass = 'text-slate-900', label, sub 
   );
 }
 
-/** Earnings - the web page on a phone: range filters, stat cards with growth, trend chart, breakdown ring, performance insights and earning sources. */
 export default function EarningsScreen() {
   const { tick } = useDoctor();
   const [range, setRange] = useState<EarningsRange>('month');
   const [applied, setApplied] = useState({ startDate: '', endDate: '' });
   const [custom, setCustom] = useState({ startDate: '', endDate: '' });
-  const [showCustom, setShowCustom] = useState(false);
+  const [showFilter, setShowFilter] = useState(false);
   const [metric, setMetric] = useState<'revenue' | 'appointments'>('revenue');
   const [exporting, setExporting] = useState(false);
 
@@ -98,10 +100,9 @@ export default function EarningsScreen() {
     if (custom.startDate > custom.endDate) return toast.error('Start date must be before end date.');
     setApplied({ ...custom });
     setRange('custom');
-    setShowCustom(false);
+    setShowFilter(false);
   };
 
-  /** The web downloads .xlsx / .pdf; on a phone the same report goes out through the share sheet (mail, Drive, WhatsApp, notes…). */
   const exportReport = async () => {
     if (exporting) return;
     setExporting(true);
@@ -120,6 +121,9 @@ export default function EarningsScreen() {
     finally { setExporting(false); }
   };
 
+  // close the sheet first, so the share screen is not opened on top of it
+  const exportFromSheet = () => { setShowFilter(false); setTimeout(exportReport, 400); };
+
   if (e.loading && !d) return <SkeletonScreen className="p-4 gap-3"><Skeleton className="h-[60px] w-full rounded-3xl" /><Skeleton className="h-[120px] w-full rounded-3xl" /><Skeleton className="h-[220px] w-full rounded-3xl" /></SkeletonScreen>;
   if (!d) return <View className="flex-1 bg-cream justify-center"><Empty emoji="📉" title="Couldn't load earnings" body={e.error ?? undefined} /></View>;
 
@@ -130,55 +134,63 @@ export default function EarningsScreen() {
 
   return (
     <ScrollView className="flex-1 bg-cream" contentContainerClassName="p-3.5 gap-3 pb-8" refreshControl={<RefreshControl refreshing={e.refreshing} onRefresh={e.reload} tintColor={colors.primary} />}>
-      <PageHeader icon="trending-up" title="Earnings" subtitle="Revenue, growth and performance" />
+      {/* header + filter button (custom range and export) */}
+      <View className="flex-row items-center gap-2">
+        <View className="flex-1"><PageHeader icon="trending-up" title="Earnings" subtitle="Revenue, growth and performance" /></View>
+        <Pressable onPress={() => setShowFilter(true)} accessibilityRole="button" accessibilityLabel="Custom range and export"
+          className="w-11 h-11 rounded-2xl bg-white border border-line items-center justify-center active:opacity-70">
+          <Ionicons name="options-outline" size={22} color={colors.text} />
+          {range === 'custom' && <View className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-primary" />}
+        </Pressable>
+      </View>
 
-      {/* range filters + custom range + export */}
-      <View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 pr-2 items-center">
+      {/* range chips */}
+      <View className="rounded-3xl bg-orange-50 p-1.5">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-1.5">
           {RANGES.map((r) => {
             const on = range === r.key;
             return (
               <Pressable key={r.key} onPress={() => setRange(r.key)} accessibilityRole="button" accessibilityState={{ selected: on }}
-                className={cn('px-3.5 py-2 rounded-full border', on ? 'bg-primary border-primary' : 'bg-white border-line')}>
-                <Text className={cn('text-[13px] font-semibold', on ? 'text-white' : 'text-slate-700')}>{r.label}</Text>
+                className={cn('flex-row items-center gap-1.5 px-3.5 py-2.5 rounded-2xl', on ? 'bg-primary' : 'bg-white')}>
+                <Ionicons name="calendar-outline" size={15} color={on ? '#fff' : colors.text} />
+                <Text className={cn('text-[13px] font-bold', on ? 'text-white' : 'text-slate-700')}>{r.label}</Text>
               </Pressable>
             );
           })}
-          <Pressable onPress={() => setShowCustom(true)} accessibilityRole="button" accessibilityLabel="Custom date range"
-            className={cn('w-10 h-10 rounded-full border items-center justify-center', range === 'custom' ? 'bg-primary border-primary' : 'bg-white border-line')}>
-            <Ionicons name="calendar-outline" size={18} color={range === 'custom' ? '#fff' : colors.text} />
-          </Pressable>
-          <Pressable onPress={exportReport} disabled={exporting || e.loading} accessibilityRole="button" accessibilityLabel="Export report"
-            className={cn('flex-row items-center gap-1.5 px-4 py-2.5 rounded-full border border-orange-400 bg-white', (exporting || e.loading) && 'opacity-60')}>
-            <Ionicons name="download-outline" size={16} color={colors.primary} />
-            <Text className="text-[13px] font-semibold text-primary">{exporting ? 'Exporting...' : 'Export Report'}</Text>
-          </Pressable>
         </ScrollView>
-        {range === 'custom' && !!applied.startDate && <Text className="text-xs text-muted mt-2">{istDay(`${applied.startDate}T00:00:00+05:30`)} – {istDay(`${applied.endDate}T00:00:00+05:30`)}</Text>}
       </View>
+      {range === 'custom' && !!applied.startDate && <Text className="text-xs text-muted px-1">{istDay(`${applied.startDate}T00:00:00+05:30`)} – {istDay(`${applied.endDate}T00:00:00+05:30`)}</Text>}
 
       <View className={cn('gap-3', e.loading && 'opacity-60')}>
-        {/* stat cards */}
-        <View className="flex-row flex-wrap gap-2">
+        {/* <View className="flex-row flex-wrap gap-2">
           <StatCard title="Total Earnings" value={inr(s.total)} icon="wallet" tone="orange"><GrowthBadge value={s.totalGrowth} /></StatCard>
-          <StatCard title="Completed" value={s.completed} icon="checkmark-circle" tone="green"><GrowthBadge value={s.completedGrowth} /></StatCard>
+          <StatCard title="Completed" value={s.completed} icon="checkmark-circle" tone="green" mark="checkmark-circle"><GrowthBadge value={s.completedGrowth} /></StatCard>
           <StatCard title="Avg. Consultation" value={inr(s.average)} icon="pricetag" tone="purple"><GrowthBadge value={s.averageGrowth} /></StatCard>
-          <StatCard title="Pending Payout" value={inr(s.pendingPayout)} icon="layers" tone="blue" className="bg-blue-50/70 border-blue-100">
-            <Text className="text-[10px] text-slate-500" numberOfLines={1}>{s.pendingPayoutCount > 0 ? `${s.pendingPayoutCount} appointment${s.pendingPayoutCount === 1 ? '' : 's'}` : 'Nothing pending'}</Text>
+          <StatCard title="Pending Payout" value={inr(s.pendingPayout)} icon="layers" tone="blue" mark="layers">
+            <Text className="text-[11px] text-slate-500" numberOfLines={1}>{s.pendingPayoutCount > 0 ? `${s.pendingPayoutCount} appointment${s.pendingPayoutCount === 1 ? '' : 's'}` : 'Nothing pending'}</Text>
           </StatCard>
         </View>
-        <Text className="text-[10.5px] text-muted -mt-1 px-1">Growth shown {cmp}</Text>
+        <Text className="text-[11px] text-muted -mt-1 px-1">Growth shown {cmp}</Text> */}
 
-        {/* trend */}
         <Panel compact>
           <PanelHeader compact icon="bar-chart" title="Earnings Trend" caption={metric === 'revenue' ? 'Daily revenue from consultations' : 'Completed appointments over time'} />
-          <SegmentedTabs value={metric} onChange={setMetric} tabs={[{ key: 'revenue', label: 'Revenue' }, { key: 'appointments', label: 'Appointments' }]} />
+          <View className="flex-row rounded-2xl bg-orange-50 p-1">
+            {METRICS.map((m) => {
+              const on = metric === m.key;
+              return (
+                <Pressable key={m.key} onPress={() => setMetric(m.key)} accessibilityRole="button" accessibilityState={{ selected: on }}
+                  className={cn('flex-1 flex-row items-center justify-center gap-2 py-2.5 rounded-xl', on && 'bg-primary')}>
+                  <Ionicons name={m.icon} size={16} color={on ? '#fff' : '#57534E'} />
+                  <Text className={cn('text-[13px] font-bold', on ? 'text-white' : 'text-stone-600')}>{m.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
           <View className="mt-2">
             {hasData ? <TrendChart key={`${range}-${metric}`} data={trend} money={metric === 'revenue'} /> : <Text className="text-sm text-slate-400 text-center py-10">No completed appointments in this period.</Text>}
           </View>
         </Panel>
 
-        {/* breakdown: ring on the left, legend on the right */}
         <Panel compact>
           <PanelHeader compact icon="pie-chart" tone="purple" title="Earnings Breakdown" caption="Where your income comes from" />
           {d.breakdown.length ? (
@@ -201,7 +213,6 @@ export default function EarningsScreen() {
           ) : <Text className="text-sm text-slate-400 text-center py-6">No data for this period.</Text>}
         </Panel>
 
-        {/* performance insights - 2x2 fixed-size tiles */}
         <Panel compact>
           <PanelHeader compact icon="locate" title="Performance Insights" />
           <View className="flex-row flex-wrap gap-2">
@@ -212,7 +223,6 @@ export default function EarningsScreen() {
           </View>
         </Panel>
 
-        {/* earning sources */}
         <Panel compact>
           <PanelHeader compact icon="layers" title="Earning Sources" />
           <View className="gap-3">
@@ -229,10 +239,15 @@ export default function EarningsScreen() {
         </Panel>
       </View>
 
-      <BottomSheet visible={showCustom} onClose={() => setShowCustom(false)} title="Custom range" subtitle="Pick the first and last day to include."
+      <BottomSheet visible={showFilter} onClose={() => setShowFilter(false)} title="Filter & export" subtitle="Pick a custom range, or share the current report."
         footer={<Button title="Apply" onPress={applyCustom} />}>
         <DateFields label="From" value={custom.startDate} max={custom.endDate || undefined} onChange={(v) => setCustom((c) => ({ ...c, startDate: v }))} />
         <DateFields label="To" value={custom.endDate} min={custom.startDate || undefined} onChange={(v) => setCustom((c) => ({ ...c, endDate: v }))} />
+        <Pressable onPress={exportFromSheet} disabled={exporting || e.loading} accessibilityRole="button"
+          className={cn('flex-row items-center justify-center gap-2 py-3 rounded-2xl border border-orange-400 bg-white', (exporting || e.loading) && 'opacity-60')}>
+          <Ionicons name="download-outline" size={17} color={colors.primary} />
+          <Text className="text-[13px] font-bold text-primary">{exporting ? 'Exporting...' : 'Export Report'}</Text>
+        </Pressable>
       </BottomSheet>
     </ScrollView>
   );

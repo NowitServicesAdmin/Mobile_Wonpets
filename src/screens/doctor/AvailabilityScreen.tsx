@@ -7,7 +7,7 @@ import CustomDropdown from '../../components/CustomDropdown';
 import DateFields from '../../components/DateFields';
 import { FormSkeleton } from '../../components/Skeletons';
 import { WonPetsAlert, toast } from '../../components/WonPetsAlert';
-import { Panel, PanelHeader, TONES, type DTone } from '../../components/doctor/DoctorUI';
+import { PageHeader, Panel, PanelHeader, TONES, type DTone } from '../../components/doctor/DoctorUI';
 import { DoctorSchedule, doctorService } from '../../services/doctor.service';
 import { errorMessage } from '../../services/api';
 import { to12h } from '../../services/mappers';
@@ -135,10 +135,12 @@ export default function AvailabilityScreen() {
 
   return (
     <ScrollView className="flex-1 bg-cream" keyboardShouldPersistTaps="handled" contentContainerClassName="p-4 gap-3.5 pb-10">
-      <View>
+      {/* <View>
         <Text className={T.h2}>Set Availability</Text>
         <Text className={T.small}>Manage your consultation hours, breaks, holidays and consultation modes.</Text>
-      </View>
+      </View> */}
+        <PageHeader icon="calendar" title="Availability" subtitle="Manage your consultation hours, breaks, holidays and consultation modes." />
+      
 
       <View className="flex-row flex-wrap gap-3">
         <SummaryTile tone="orange" icon="time-outline" title="Working Hours" value={`${to12h(s.startTime)} – ${to12h(s.endTime)}`} />

@@ -6,13 +6,11 @@ import { useDoctor } from '../context/DoctorContext';
 import { useCart } from '../context/CartContext';
 import { doctorService } from '../services/doctor.service';
 import DoctorHomeScreen from '../screens/doctor/DoctorHomeScreen';
-import DoctorScheduleScreen from '../screens/doctor/DoctorScheduleScreen';
 import StoreScreen from '../screens/main/StoreScreen';
 import DoctorProfileScreen from '../screens/doctor/DoctorProfileScreen';
+import ManageStack from './ManageStack';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { withProviderGate } from '../components/ProfileCompletionCard';
-
-const GatedDoctorSchedule = withProviderGate(DoctorScheduleScreen);
 const Tab = createBottomTabNavigator();
 
 /** The doctor's four tabs, in the same floating pill tab bar as the owner app. */
@@ -20,18 +18,16 @@ export default function DoctorTabs() {
   const { pendingBadge } = useBadges();
   const { cartCount } = useCart();
   return (
-    <>
-      <Tab.Navigator tabBar={(p) => <TabBar {...p} />} screenOptions={{ header: () => <DoctorHeader /> }}>
-        <Tab.Screen name="DoctorHome" component={DoctorHomeScreen} options={{ title: 'Home' }} />
-        <Tab.Screen name="DoctorSchedule" component={GatedDoctorSchedule} options={{ title: 'Appointments', tabBarBadge: pendingBadge }} />
-        <Tab.Screen name="DoctorStore" component={StoreScreen} options={{ title: 'Store', headerShown: false, tabBarBadge: cartCount > 0 ? cartCount : undefined }} />
-        <Tab.Screen name="DoctorProfile" component={DoctorProfileScreen} options={{ title: 'Profile', headerShown: false }} />
-      </Tab.Navigator>
-    </>
+    <Tab.Navigator tabBar={(p) => <TabBar {...p} />} screenOptions={{ header: () => <DoctorHeader /> }}>
+      <Tab.Screen name="DoctorHome" component={DoctorHomeScreen} options={{ title: 'Home' }} />
+      <Tab.Screen name="Manage" component={ManageStack} options={{ title: 'Manage', headerShown: false, tabBarBadge: pendingBadge }} />
+      <Tab.Screen name="DoctorStore" component={StoreScreen} options={{ title: 'Store', headerShown: false, tabBarBadge: cartCount > 0 ? cartCount : undefined }} />
+      <Tab.Screen name="DoctorProfile" component={DoctorProfileScreen} options={{ title: 'Profile', headerShown: false }} />
+    </Tab.Navigator>
   );
 }
 
-/** Number of booking requests waiting for an answer (badge on the Schedule tab). Refreshes with the live tick. */
+/** Number of booking requests waiting for an answer (badge on the Manage tab). Refreshes with the live tick. */
 function useBadges() {
   const { tick } = useDoctor();
   const [n, setN] = React.useState(0);
