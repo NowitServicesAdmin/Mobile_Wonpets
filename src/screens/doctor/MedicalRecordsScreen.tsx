@@ -28,12 +28,12 @@ export default function MedicalRecordsScreen() {
       ListHeaderComponent={
         <View className="gap-3.5 mb-1">
           <PageHeader icon="flask" title="Medical Records" subtitle="Diagnoses and treatments from your consultations." />
-          <WebStatGrid stats={[
+          {/* <WebStatGrid stats={[
             { title: 'Medical Records', value: all.length, icon: 'clipboard', tone: 'orange' },
             { title: 'This Month', value: all.filter((r) => r.visitDate.startsWith(month)).length, icon: 'calendar', tone: 'blue' },
             { title: 'Diagnoses', value: new Set(all.map((r) => r.diagnosis.trim().toLowerCase()).filter(Boolean)).size, icon: 'medkit', tone: 'purple' },
             { title: 'Follow Ups', value: all.filter((r) => r.visitType === 'Follow Up').length, icon: 'repeat', tone: 'green' },
-          ]} />
+          ]} /> */}
           <SearchBar value={q} onChangeText={setQ} placeholder="Search pet, owner or diagnosis…" />
           <Text className={T.small}>{rows.loading ? 'Loading…' : `${list.length} record${list.length === 1 ? '' : 's'}`}</Text>
           {!!rows.error && !rows.loading && <Text className="text-red text-sm">{rows.error}</Text>}
