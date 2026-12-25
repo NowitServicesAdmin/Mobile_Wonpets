@@ -5,10 +5,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePets } from "../../context/PetsContext";
 import { useAuth } from "../../context/AuthContext";
-import { JITSI_DOMAIN, jitsiRoomFor } from "../../config/env";
+import { io } from "socket.io-client";
+import { API_ORIGIN, JITSI_DOMAIN, jitsiRoomFor } from "../../config/env";
 import { askForPermission } from "../../utils/permissions";
 import { callPanelApi } from "../../services/callPanel.service";
-import { errorMessage } from "../../services/api";
+import { doctorService } from "../../services/doctor.service";
+import { errorMessage, tokenStore } from "../../services/api";
 import { toast } from "../../components/WonPetsAlert";
 import PatientPanel from "../../components/doctor/call/PatientPanel";
 import AiNoteSheet from "../../components/doctor/call/AiNoteSheet";
@@ -92,6 +94,7 @@ export default function VideoCallScreen({ route, navigation }: any) {
   const [phase, setPhase] = useState<Phase>("permissions");
   const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const refusedRef = useRef(false); // the server would not let this doctor start the consultation
 
   // Camera + mic are asked ONCE here, natively. The WebView never asks again.
   useEffect(() => {
@@ -99,8 +102,21 @@ export default function VideoCallScreen({ route, navigation }: any) {
     (async () => {
       const r = await askForPermission("call");
       if (cancelled) return;
-      if (r.granted) setPhase("connecting");
-      else {
+      if (r.granted) {
+        // A doctor joining starts the consultation. The server refuses while another one is in progress.
+        if (isDoctor) {
+          try {
+            await doctorService.start(appointmentId);
+          } catch (e) {
+            if (cancelled) return;
+            refusedRef.current = true;
+            setError(errorMessage(e));
+            setPhase("error");
+            return;
+          }
+        }
+        if (!cancelled) setPhase("connecting");
+      } else {
         setBlocked(r.blocked);
         setError(r.blocked
           ? "Camera and microphone access is needed for the video consultation. Please allow it in Settings and try again."
@@ -114,10 +130,34 @@ export default function VideoCallScreen({ route, navigation }: any) {
   const displayName = isDoctor ? `Dr. ${user?.name || "Doctor"}`.replace("Dr. Dr.", "Dr.") : user?.name || "Pet owner";
   const uri = useMemo(() => roomUrl(room, displayName, isDoctor), [room, displayName, isDoctor]);
 
+  // Tell the pet owner once that the doctor has left.
+  const reportedRef = useRef(false);
+  const reportDoctorLeft = () => {
+    if (!isDoctor || reportedRef.current || !inRoomRef.current) return;
+    reportedRef.current = true;
+    doctorService.endCall(appointmentId).catch(() => toast.error("Couldn't tell the pet owner that the call ended."));
+  };
+  // covers the hardware back button / swipe back
+  useEffect(() => () => reportDoctorLeft(), []);
+
+  // The pet owner's side closes when the doctor ends the call.
+  const leaveRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (isDoctor) return;
+    const socket = io(API_ORIGIN, { auth: { token: tokenStore.get() }, transports: ["websocket"] });
+    socket.on("call:ended", (d: { appointmentId?: string }) => {
+      if (d?.appointmentId !== appointmentId) return;
+      toast.success("The doctor ended the call.");
+      leaveRef.current();
+    });
+    return () => { socket.disconnect(); };
+  }, [isDoctor, appointmentId]);
+
   // The call is over (End call button OR Jitsi's own hangup). Runs once.
   const leave = () => {
     if (leftRef.current) return;
     leftRef.current = true;
+    reportDoctorLeft();
     Keyboard.dismiss();
     setShowPanel(false);
     if (isDoctor) {
@@ -129,9 +169,12 @@ export default function VideoCallScreen({ route, navigation }: any) {
       navigation.goBack();
     }
   };
+  leaveRef.current = leave;
   const closeNote = () => { setShowNote(false); navigation.goBack(); };
 
   const endCall = () => {
+    // Never joined, so there is nothing to hang up or mark as completed.
+    if (refusedRef.current) return navigation.goBack();
     webRef.current?.injectJavaScript("try{APP.conference.hangup()}catch(e){} true;");
     setTimeout(leave, 600);
   };
@@ -208,10 +251,10 @@ export default function VideoCallScreen({ route, navigation }: any) {
             <Text className="text-white text-lg font-bold text-center">Couldn't start the call</Text>
             <Text className="text-white/70 text-sm text-center mt-2">{error}</Text>
             <Pressable
-              onPress={() => blocked ? Linking.openSettings() : navigation.replace("VideoCall", { id: appointmentId, role: isDoctor ? "doctor" : "owner" })}
+              onPress={() => refusedRef.current ? navigation.goBack() : blocked ? Linking.openSettings() : navigation.replace("VideoCall", { id: appointmentId, role: isDoctor ? "doctor" : "owner" })}
               className="mt-5 h-11 px-6 rounded-full bg-primary items-center justify-center"
             >
-              <Text className="text-white font-bold">{blocked ? "Open Settings" : "Try again"}</Text>
+              <Text className="text-white font-bold">{refusedRef.current ? "Go back" : blocked ? "Open Settings" : "Try again"}</Text>
             </Pressable>
           </View>
         )}

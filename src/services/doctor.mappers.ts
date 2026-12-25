@@ -42,6 +42,7 @@ export function mapDoctorAppointment(a: any): Appointment {
     completedAt: a.completedAt || undefined,
     mode,
     fee: a.consultationFee,
+    transactionId: a.transactionId || undefined,
     reason: a.reason || a.type || undefined,
     notes: a.notes || undefined,
     aiNote: a.aiNote || undefined,

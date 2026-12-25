@@ -5,15 +5,25 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme';
 import { Button, T, cn } from '../ui';
 import { useCart } from '../../context/CartContext';
+import AddressSheet from './AddressSheet';
+import type { Address } from '../../data/mock';
 
 /**
  * Slim "Deliver to <name> - <pincode>" row under the search box. Tapping it opens a sheet to switch the delivery address
- * (the same selected address Checkout uses); adding / editing addresses happens at checkout.
+ * (the same selected address Checkout uses); addresses can be edited or deleted here too; adding happens at checkout.
  */
 export default function DeliverToBar({ navigation }: { navigation: any }) {
-  const { addresses, selectedAddressId, setSelectedAddressId } = useCart();
+  const { addresses, selectedAddressId, setSelectedAddressId, saveAddress, confirmDeleteAddress } = useCart();
   const { bottom } = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Address | null>(null);
+
+  // The sheet is closed first: iOS can't reliably show one modal on top of another.
+  const edit = (a: Address) => { setOpen(false); setTimeout(() => setEditing(a), 350); };
+  const remove = (a: Address) => {
+    setOpen(false);
+    setTimeout(async () => { await confirmDeleteAddress(a); setOpen(true); }, 350);
+  };
   const address = useMemo(() => addresses.find((a) => a.id === selectedAddressId) ?? addresses[0], [addresses, selectedAddressId]);
 
   return (
@@ -44,14 +54,17 @@ export default function DeliverToBar({ navigation }: { navigation: any }) {
                       <Text className={T.h3}>{a.fullName} · {a.addressType}</Text>
                       <Text className={T.small} numberOfLines={2}>{[a.doorNo, a.area].filter(Boolean).join(', ')}{a.pincode ? ` - ${a.pincode}` : ''}</Text>
                     </View>
+                    <Pressable onPress={() => edit(a)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Edit address"><Ionicons name="create-outline" size={18} color={colors.primary} /></Pressable>
+                    <Pressable onPress={() => remove(a)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete address"><Ionicons name="trash-outline" size={18} color="#EF4444" /></Pressable>
                   </Pressable>
                 );
               })}
             </ScrollView>
-            <Button title="Add or edit addresses at checkout" variant="outline" onPress={() => { setOpen(false); navigation.navigate('Checkout'); }} />
+            <Button title="Add a new address at checkout" variant="outline" onPress={() => { setOpen(false); navigation.navigate('Checkout'); }} />
           </View>
         </View>
       </Modal>
+      <AddressSheet visible={!!editing} address={editing} onClose={() => setEditing(null)} onSave={saveAddress} />
     </>
   );
 }

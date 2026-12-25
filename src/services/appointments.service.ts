@@ -35,11 +35,11 @@ export const appointmentsService = {
   },
 
   /** Doctors near the given coordinates. If nobody is in range the API returns online-only doctors instead. */
-  async doctors(lat: number, lng: number): Promise<{ doctors: Doctor[]; needsLocation: boolean; maxDistanceKm: number }> {
+  async doctors(lat: number, lng: number): Promise<{ doctors: Doctor[]; needsLocation: boolean; maxDistanceKm: number; serviceCharge?: number }> {
     const { data } = await api.get('/doctor/approved', { params: { lat, lng } });
     const near: Doctor[] = (data.doctors || []).map((d: any) => mapDoctor(d));
     const online: Doctor[] = (data.onlineDoctors || []).map((d: any) => mapDoctor(d, true));
-    return { doctors: near.length ? near : online, needsLocation: !!data.needsLocation, maxDistanceKm: data.maxDistanceKm ?? 20 };
+    return { doctors: near.length ? near : online, needsLocation: !!data.needsLocation, maxDistanceKm: data.maxDistanceKm ?? 20, serviceCharge: typeof data.serviceCharge === 'number' ? data.serviceCharge : undefined };
   },
 
   async visitTypes(): Promise<string[]> {

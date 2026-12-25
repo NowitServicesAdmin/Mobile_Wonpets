@@ -112,6 +112,7 @@ export default function DoctorAppointmentScreen({ route, navigation }: any) {
           <View className="flex-row items-center justify-between pt-3 border-t border-line">
             <View><Text className="text-[10px] text-muted uppercase">Consultation fee</Text><Text className="text-lg font-black text-ink">{a.fee != null ? inr(a.fee) : '—'}</Text></View>
           </View>
+          {!!a.transactionId && <View><Text className="text-[10px] text-muted uppercase">Transaction ID</Text><Text selectable className="text-sm font-bold text-ink">{a.transactionId}</Text></View>}
           {!!a.reason && <View className="bg-cream rounded-2xl p-3.5"><Text className="text-[10px] font-bold text-muted uppercase mb-1">Reason for visit</Text><Text className="text-sm text-ink leading-5">{a.reason}</Text></View>}
           {!!a.homeAddress && (
             <View className="bg-primary-soft rounded-2xl p-3.5 gap-2">

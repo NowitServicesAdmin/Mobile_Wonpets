@@ -161,11 +161,14 @@ export default function AppointmentDetailScreen({ route, navigation }: any) {
         </Card>
 
         <Card className="gap-1">
-          <Text className={T.small}>Consultation fee</Text>
+          <Text className={T.small}>{a.amountPaid ? 'Amount paid' : 'Consultation fee'}</Text>
           <View className="flex-row items-center justify-between">
-            <Text className="text-[30px] font-black text-primary-dark">{inr(a.fee ?? 0)}</Text>
+            <Text className="text-[30px] font-black text-primary-dark">{inr(a.amountPaid ?? a.fee ?? 0)}</Text>
             <Chip label={a.status === 'Cancelled' ? 'Refund initiated' : a.paymentStatus === 'Paid' ? 'Paid online' : a.paymentStatus || 'Pending'} tone={a.status === 'Cancelled' ? 'red' : 'green'} />
           </View>
+          {!!a.amountPaid && !!a.serviceCharge && (
+            <Text className={T.small}>Consultation {inr(a.amountPaid - a.serviceCharge)} + Service charge {inr(a.serviceCharge)}</Text>
+          )}
         </Card>
 
         {a.awaitingYou && (

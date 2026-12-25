@@ -103,6 +103,7 @@ export const doctorService = {
 
   async accept(id: string) { await api.patch(`/doctor-appointments/${id}/accept`); },
   async start(id: string) { await api.patch(`/doctor-appointments/${id}/start`); },
+  async endCall(id: string) { await api.patch(`/doctor-appointments/${id}/end-call`); },
   async complete(id: string, body?: { notes?: string }) { await api.patch(`/doctor-appointments/${id}/complete`, body ?? {}); },
   /** NOTE: the backend router has to expose PATCH /doctor-appointments/:id/cancel (see the backend patch shipped with this change). */
   async decline(id: string) { await api.patch(`/doctor-appointments/${id}/cancel`); },

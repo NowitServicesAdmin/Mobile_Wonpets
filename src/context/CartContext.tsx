@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Address, Offer, Order, PaymentMethod, Product } from '../data/mock';
-import { toast } from '../components/WonPetsAlert';
+import { WonPetsAlert, toast } from '../components/WonPetsAlert';
 import { useAuth } from './AuthContext';
 import { errorMessage } from '../services/api';
 import { AddressInput, addressService, cartService, CartLine, ordersService, wishlistService } from '../services/store.service';
@@ -51,6 +51,8 @@ type Ctx = {
   /** Resolves with the saved address, or null when it failed (the error is already shown). */
   saveAddress: (a: AddressInput) => Promise<Address | null>;
   refreshAddresses: () => Promise<void>;
+  /** Asks first, then deletes. */
+  confirmDeleteAddress: (a: Address) => Promise<void>;
 
   /* orders */
   orders: Order[];
@@ -237,6 +239,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     markLoaded('addresses');
   }, [markLoaded]);
 
+  const confirmDeleteAddress: Ctx['confirmDeleteAddress'] = async (a) => {
+    const r = await WonPetsAlert.delete('Delete address?', `Delete ${a.fullName}'s address? This can't be undone.`);
+    if (!r.isConfirmed) return;
+    try {
+      await addressService.remove(a.id);
+      await refreshAddresses();
+      toast.success('Address deleted');
+    } catch (e) {
+      toast.error(errorMessage(e, 'Could not delete the address.'));
+    }
+  };
+
   const saveAddress: Ctx['saveAddress'] = async (a) => {
     try {
       const saved = await addressService.save(a);
@@ -312,7 +326,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     cartItems, cartCount, cartTotal, addToCart, setQty, removeFromCart, clearCart, selectedIds, toggleSelected, refreshCart, refreshWishlist,
     couponCode, discount, offers, applyCoupon, removeCoupon,
     wishlist, wishlistProducts, toggleWishlist,
-    addresses, selectedAddressId, setSelectedAddressId, saveAddress, refreshAddresses,
+    addresses, selectedAddressId, setSelectedAddressId, saveAddress, refreshAddresses, confirmDeleteAddress,
     orders, refreshOrders, upsertOrder, placeOrder,
   };
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

@@ -151,6 +151,8 @@ export function mapAppointment(a: any): Appointment {
     clinicLng: Number.isFinite(Number(doc?.clinicLocation?.longitude)) && doc?.clinicLocation?.longitude != null ? Number(doc.clinicLocation.longitude) : undefined,
     petBreed: pet?.breed || undefined,
     fee: a.consultationFee,
+    amountPaid: a.amountPaid || undefined,
+    serviceCharge: a.serviceCharge || undefined,
     reason: a.reason || undefined,
     notes: a.notes || undefined,
     visitType: a.visitType,

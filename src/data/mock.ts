@@ -54,6 +54,8 @@ export type Appointment = {
   awaitingYou?: boolean;
   /** When the vet completed the visit (starts the 24-hour edit window). */
   completedAt?: string;
+  /** What the pet owner was charged (fee + service charge); 0 when nothing was paid online. */
+  amountPaid?: number; serviceCharge?: number; transactionId?: string;
   /** Clinic visits: the vet's clinic address and coordinates (for Get Directions). */
   clinicAddress?: string; clinicLat?: number; clinicLng?: number;
   /** "Labrador · 2 years" line under the pet name. */

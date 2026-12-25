@@ -31,6 +31,12 @@ assert.equal(mapsUrl({ latitude: 17.4, longitude: 78.5, location: 'x' }), 'https
 assert.equal(mapsUrl({ location: 'Banjara Hills' }), 'https://www.google.com/maps/search/?api=1&query=Banjara%20Hills');
 assert.equal(mapsUrl({ location: '' }), '');
 
+// notification taps that used to do nothing
+assert.deepEqual(getDoctorNotificationTarget({ actionUrl: '/owner/store/orders?open=order&orderId=o1', type: 'Order' }), { name: 'OrderDetail', params: { id: 'o1' } });
+assert.deepEqual(getDoctorNotificationTarget({ actionUrl: '/doctor/dashboard', type: 'System' }), { name: 'DoctorMain', params: { screen: 'DoctorHome' } });
+assert.deepEqual(getStoreNotificationTarget({ actionUrl: '/storemanager/dashboard', type: 'System' }), { name: 'SMMain', params: { screen: 'SMHome', params: undefined } });
+assert.deepEqual(getStoreNotificationTarget({ actionUrl: '/storemanager/orders?open=order&orderId=o1' }), { name: 'SMOrderDetail', params: { id: 'o1' } });
+
 console.log('logic tests passed');
 
 // store: shopper price (server markup wins over the stored base price)

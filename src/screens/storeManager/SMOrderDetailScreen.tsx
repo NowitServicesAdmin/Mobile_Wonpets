@@ -127,6 +127,7 @@ export default function SMOrderDetailScreen({ navigation, route }: any) {
               <Badge label={o.paymentMethod} tone="slate" icon="wallet-outline" />
               {!!o.paymentStatus && <Badge label={o.paymentStatus} tone={/paid|success|captured/i.test(o.paymentStatus) ? 'green' : 'amber'} />}
             </View>
+            {!!o.transactionId && <Text selectable className="text-[13px] text-muted mt-1">Transaction ID: <Text className="text-ink font-semibold">{o.transactionId}</Text></Text>}
           </View>
         </Panel>
 

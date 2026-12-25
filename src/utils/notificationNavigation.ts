@@ -76,6 +76,13 @@ export function getDoctorNotificationTarget(n: { actionUrl?: string; type?: stri
     .replace(/^\/owner\/(dashboard|calendar|settings|notifications)(?=[?#]|$)/, '/doctor/$1');
   const appt = param(url, 'appointmentId');
   if (appt) return { name: 'DoctorAppointment', params: { id: appt } };
+  // a doctor's own store orders carry the owner-store link
+  if (/^\/(owner|doctor)\/store\/orders(?=[/?#]|$)/.test(url)) {
+    const orderId = param(url, 'orderId') || /\/orders\/([^/?#]+)/.exec(url)?.[1];
+    return orderId ? { name: 'OrderDetail', params: { id: orderId } } : { name: 'Orders' };
+  }
+  // the doctor's home, e.g. "Your account is activated"
+  if (/^\/doctor(\/dashboard)?\/?(?=[?#]|$)/.test(url)) return { name: 'DoctorMain', params: { screen: 'DoctorHome' } };
   // pets an owner shared with this doctor (/doctor/shared, /doctor/shared/pets/:ownerId/:petId, /doctor/shared/chat?ownerId=...)
   if (/^\/doctor\/shared(?=[/?#]|$)/.test(url)) {
     const shared = resolveSearchTarget(url, 'doctor');
@@ -103,7 +110,7 @@ export function getDoctorNotificationTarget(n: { actionUrl?: string; type?: stri
 }
 
 
-/** Store manager: order notifications open the order itself (web link /storemanager/management/orders?open=order&orderId=…). */
+/** Store manager: order notifications open the order itself (web link /storemanager/orders?open=order&orderId=…). */
 export function getStoreNotificationTarget(n: { actionUrl?: string; type?: string; title?: string; body?: string }): SearchTarget | null {
   const url = n.actionUrl && !/^https?:\/\//i.test(n.actionUrl) ? n.actionUrl : '';
   const orderId = param(url, 'orderId');
@@ -116,6 +123,7 @@ export function getStoreNotificationTarget(n: { actionUrl?: string; type?: strin
   if (/\/(management\/)?(offers|coupons)/.test(url)) return { name: 'SMOffers' };
   if (/\/reports/.test(url)) return { name: 'SMReports' };
   if (/\/earnings/.test(url)) return tab('SMEarnings');
+  if (/^\/storemanager(\/dashboard)?\/?(?=[?#]|$)/.test(url)) return tab('SMHome');
   if (/\/settings/.test(url)) return tab('SMProfile', { open: /subscri/i.test(url) ? 'subscription' : /kyc/i.test(url) ? 'kyc' : /document/i.test(url) ? 'documents' : 'store', at: Date.now() });
   const text = `${n.title ?? ''} ${n.body ?? ''}`.toLowerCase();
   switch (n.type) {

@@ -25,17 +25,21 @@ export default function AddressSheet({ visible, address, onClose, onSave }: {
   const [hits, setHits] = useState<Prediction[]>([]);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [noPin, setNoPin] = useState(false); // Google has no PIN code for many villages and areas
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
   // Add: every required field + a picked place. Edit: the same AND something changed.
   const dirty = useFormDirty(form, `${visible}|${address?.id ?? 'new'}`);
+  const needsPin = noPin && !!form.latitude;
+  const pinOk = !needsPin || ((form.country || 'India') === 'India' ? /^[1-9]\d{5}$/.test(form.pincode ?? '') : !!form.pincode?.trim());
   const filled = !!form.fullName.trim() && !!form.phone.trim() && !!form.doorNo.trim() && !!form.latitude && !!form.longitude && !!form.city && !!form.state && !!form.pincode;
-  const canSave = filled && (!address || dirty);
+  const canSave = filled && pinOk && (!address || dirty);
 
   useEffect(() => {
     if (!visible) return;
     setForm(address ? { ...address } : empty);
     setQuery(address?.formattedAddress ?? address?.area ?? '');
     setHits([]);
+    setNoPin(false);
   }, [visible, address]);
 
   // autocomplete (the server needs at least 3 characters)
@@ -52,6 +56,7 @@ export default function AddressSheet({ visible, address, onClose, onSave }: {
   }, [query, visible]);
 
   const applyPlace = (d: PlaceDetails) => {
+    setNoPin(!d.pincode);
     set({
       placeId: d.placeId, formattedAddress: d.address, latitude: d.latitude, longitude: d.longitude,
       area: [d.area, d.city, [d.state, d.pincode].filter(Boolean).join(' ')].filter(Boolean).join(', ') || d.address,
@@ -75,7 +80,9 @@ export default function AddressSheet({ visible, address, onClose, onSave }: {
 
   const submit = async () => {
     if (!form.fullName.trim() || !form.phone.trim() || !form.doorNo.trim()) return toast.error('Please fill all required fields.');
-    if (!form.latitude || !form.longitude || !form.city || !form.state || !form.pincode) return toast.error('Search and select your area so we can locate it (it needs a city, state and pincode).');
+    if (!form.latitude || !form.longitude || !form.city || !form.state) return toast.error('Search and select your area so we can locate it (it needs a city and state).');
+    if (!form.pincode) return toast.error('Please enter the PIN code.');
+    if (!pinOk) return toast.error('Please enter a valid PIN code.');
     if (saving) return;
     setSaving(true);
     try {
@@ -110,8 +117,14 @@ export default function AddressSheet({ visible, address, onClose, onSave }: {
                   <Ionicons name="location-outline" size={16} color={colors.muted} /><Text className="flex-1 text-sm text-ink">{h.description}</Text>
                 </Pressable>
               ))}
-              {!!form.latitude && !!form.pincode && <Text className={T.small + ' mt-1.5'}>📍 {form.city}, {form.state} {form.pincode}</Text>}
+              {!!form.latitude && !!form.pincode && !needsPin && <Text className={T.small + ' mt-1.5'}>📍 {form.city}, {form.state} {form.pincode}</Text>}
             </View>
+            {needsPin && (
+              <View>
+                <Field label="PIN code *" keyboardType="number-pad" maxLength={10} value={form.pincode ?? ''} onChangeText={(v) => set({ pincode: v.trim() })} placeholder="Enter PIN code" />
+                <Text className={T.small + ' mt-1.5'}>{form.pincode && !pinOk ? 'Enter a valid PIN code.' : 'This location has no PIN code, so please type it.'}</Text>
+              </View>
+            )}
             <Field label="Landmark" value={form.landmark} onChangeText={(v) => set({ landmark: v })} placeholder="Optional" />
             <View>
               <Text className="font-bold text-ink mb-1.5">Address type</Text>

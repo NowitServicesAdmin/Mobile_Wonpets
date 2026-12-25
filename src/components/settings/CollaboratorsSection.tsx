@@ -20,16 +20,27 @@ const statusOf = (c: Collaborator) => (c.status === 'accepted' && collabIsExpire
 /** Add / edit what a collaborator can see: which pets, and for which dates. */
 function CollaboratorSheet({ visible, editing, onClose }: { visible: boolean; editing: Collaborator | null; onClose: () => void }) {
   const { pets } = usePets();
-  const { addCollaborator, updateCollaborator } = useSettings();
+  const { collaborators, addCollaborator, updateCollaborator } = useSettings();
   const [q, setQ] = useState('');
   const [user, setUser] = useState<DirectoryUser | null>(null);
-  const [petIds, setPetIds] = useState<string[]>([]);
+  const [pickedIds, setPetIds] = useState<string[]>([]);
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [hits, setHits] = useState<DirectoryUser[]>([]);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
   useEffect(() => { if (visible) { setQ(''); setUser(null); setPetIds(editing?.petIds ?? []); setStart(editing?.startDate ?? ''); setEnd(editing?.endDate ?? ''); } }, [visible, editing]);
+
+  // Pets another collaborator already has for these dates (same rule as the server). Today until a date is picked.
+  const taken: Record<string, string> = {};
+  const from = start || todayInputValue();
+  for (const c of collaborators) {
+    if (c.id === editing?.id || (c.status !== 'pending' && c.status !== 'accepted')) continue;
+    if ((c.endDate && c.endDate < from) || (c.startDate && c.startDate > (end || from))) continue;
+    (c.petIds ?? []).forEach((id) => { taken[id] = c.name; });
+  }
+  // a date change can block a pet that was already picked
+  const petIds = pickedIds.filter((id) => !taken[id]);
 
   // live user search (debounced)
   useEffect(() => {
@@ -88,10 +99,11 @@ function CollaboratorSheet({ visible, editing, onClose }: { visible: boolean; ed
                 <View className="flex-row flex-wrap gap-2">
                   {pets.map((p) => {
                     const on = petIds.includes(p.id);
+                    const takenBy = taken[p.id];
                     return (
-                      <Pressable key={p.id} onPress={() => toggle(p.id)} className={cn('flex-row items-center gap-2 rounded-full border-[1.5px] pl-1 pr-3 py-1', on ? 'border-primary bg-primary-soft' : 'border-line bg-white')}>
+                      <Pressable key={p.id} disabled={!!takenBy} onPress={() => toggle(p.id)} style={takenBy ? { opacity: 0.45 } : undefined} className={cn('flex-row items-center gap-2 rounded-full border-[1.5px] pl-1 pr-3 py-1', on ? 'border-primary bg-primary-soft' : 'border-line bg-white')}>
                         <Avatar image={p.image} emoji={p.emoji} size={28} />
-                        <Text className={cn('text-[13px] font-semibold', on ? 'text-primary' : 'text-ink')}>{p.name}</Text>
+                        <Text className={cn('text-[13px] font-semibold', on ? 'text-primary' : 'text-ink')}>{p.name}{takenBy ? ` · with ${takenBy}` : ''}</Text>
                         {on && <Ionicons name="checkmark-circle" size={16} color={colors.primary} />}
                       </Pressable>
                     );

@@ -35,7 +35,7 @@ const Radio = ({ on }: { on: boolean }) => (
 );
 
 export default function CheckoutScreen({ navigation, route }: any) {
-  const { cartItems, selectedIds, discount, couponCode, addresses, selectedAddressId, setSelectedAddressId, saveAddress, placeOrder, loaded } = useCart();
+  const { cartItems, selectedIds, discount, couponCode, addresses, selectedAddressId, setSelectedAddressId, saveAddress, confirmDeleteAddress, placeOrder, loaded } = useCart();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteError, setQuoteError] = useState('');
   const [payment, setPayment] = useState<PaymentMethod>('Online Payment');
@@ -116,7 +116,10 @@ export default function CheckoutScreen({ navigation, route }: any) {
                       {!!a.landmark && <Text className={T.small}>Landmark: {a.landmark}</Text>}
                       <Text className={T.small}>📞 {a.phone}</Text>
                     </View>
-                    <Pressable onPress={() => setSheet({ open: true, address: a })} hitSlop={10}><Ionicons name="create-outline" size={18} color={colors.muted} /></Pressable>
+                    <View className="flex-row gap-4">
+                      <Pressable onPress={() => setSheet({ open: true, address: a })} hitSlop={8} accessibilityRole="button" accessibilityLabel="Edit address"><Ionicons name="create-outline" size={18} color={colors.primary} /></Pressable>
+                      <Pressable onPress={() => confirmDeleteAddress(a)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete address"><Ionicons name="trash-outline" size={18} color="#EF4444" /></Pressable>
+                    </View>
                   </Pressable>
                 );
               })}

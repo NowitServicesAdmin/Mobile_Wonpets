@@ -84,7 +84,7 @@ export type SMOrder = {
   customer: { name: string; email: string; phone: string; image?: string };
   items: { id: string; name: string; image?: string; qty: number; price: number }[];
   subtotal: number; deliveryCharge: number; shippingCharge: number; discount: number; total: number;
-  paymentMethod: string; paymentStatus: string; couponCode?: string;
+  paymentMethod: string; paymentStatus: string; couponCode?: string; transactionId?: string;
   address?: { fullName: string; phone: string; doorNo: string; formattedAddress: string; landmark?: string };
   shipping: SMShipping | null;
 };
@@ -101,6 +101,7 @@ export function mapSMOrder(o: any): SMOrder {
     subtotal: num(o.subtotal), deliveryCharge: num(o.deliveryCharge), shippingCharge: num(o.shippingCharge), discount: num(o.discount), total: num(o.totalAmount),
     paymentMethod: o.paymentMethod === 'Razorpay' ? 'Online payment' : o.paymentMethod ? (o.paymentMethod === 'COD' ? 'Cash on delivery' : o.paymentMethod) : 'Cash on delivery',
     paymentStatus: o.paymentStatus || '', couponCode: o.couponCode || undefined,
+    transactionId: o.transactionId || undefined,
     address: a ? { fullName: a.fullName || '', phone: a.phone || '', doorNo: a.doorNo || '', formattedAddress: a.formattedAddress || [a.area, a.city, a.state, a.pincode].filter(Boolean).join(', '), landmark: a.landmark || undefined } : undefined,
     shipping: o.shipping || null,
   };
