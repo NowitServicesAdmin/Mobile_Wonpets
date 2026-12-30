@@ -23,17 +23,21 @@ import { LanguageProvider } from './src/context/LanguageContext';
 import RootNavigator from './src/navigation/RootNavigator';
 import { AlertHost } from './src/components/WonPetsAlert';
 import RazorpayWebViewHost from './src/components/RazorpayWebViewHost';
+import AppGate from './src/components/AppGate';
+import AppFrame, { useAppDimensions } from './src/components/AppFrame';
 
 /** Doctors get their own (much lighter) provider tree - none of the pet-owner data (pets, cart, resell…) is loaded for them.
  *  ManagedProvider + DoctorSharedBridge add "Shared With Me" (pets other owners share with the doctor), same as for pet owners. */
 function Shell() {
   const { user, loading } = useAuth();
+  // tablets have a dark surround, so the clock and battery need to be light there
+  const barStyle = useAppDimensions().framed ? 'light' : 'dark';
   // store managers: only their store data (no pets / cart / chat); settings load the store details, documents and prefs
   if (!loading && user?.role === 'store_manager') {
     return (
       <SettingsProvider scope="store">
         <StoreManagerProvider>
-          <StatusBar style="dark" />
+          <StatusBar style={barStyle} />
           <StoreManagerNavigator />
           <AlertHost />
         </StoreManagerProvider>
@@ -50,7 +54,7 @@ function Shell() {
               <CartProvider>
                 <ReviewsProvider>
                   <DoctorSharedBridge>
-                    <StatusBar style="dark" />
+                    <StatusBar style={barStyle} />
                     <DoctorNavigator />
                     <AlertHost />
                   </DoctorSharedBridge>
@@ -72,7 +76,7 @@ function Shell() {
             <ReviewsProvider>
               <SettingsProvider>
                 <LiveSyncProvider>
-                  <StatusBar style="dark" />
+                  <StatusBar style={barStyle} />
                   <RootNavigator />
                   <AlertHost />
                 </LiveSyncProvider>
@@ -92,8 +96,11 @@ export default function App() {
     <SafeAreaProvider>
       <LanguageProvider>
         <AuthProvider>
-          <Shell />
-          <RazorpayWebViewHost />
+          <AppFrame>
+            <Shell />
+            <RazorpayWebViewHost />
+            <AppGate />
+          </AppFrame>
         </AuthProvider>
       </LanguageProvider>
     </SafeAreaProvider>

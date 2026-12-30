@@ -46,7 +46,7 @@ export type ManagedTask = {
   rawTime: string;
   title: string;
   description: string;
-  itemType: 'daily' | 'custom-task' | 'schedule' | 'medicine' | 'appointment';
+  itemType: 'daily' | 'custom-task' | 'schedule' | 'medicine' | 'care' | 'appointment';
   status: 'completed' | 'upcoming';
   taskId?: string;
   prescriptionId?: string;
@@ -145,6 +145,9 @@ export const managedService = {
             if (s.itemType === 'medicine') {
               return { ...base, key: `${a.ownerId}:m:${s._id}`, id: String(s._id), itemType: 'medicine', prescriptionId: String(s.prescriptionId), medicineIndex: s.medicineIndex };
             }
+            if (s.itemType === 'care') {
+              return { ...base, key: `${a.ownerId}:a:${s._id}`, id: String(s._id), itemType: 'care' };
+            }
             return { ...base, key: `${a.ownerId}:s:${s._id}`, id: String(s._id), itemType: 'schedule' };
           });
         } catch {
@@ -183,6 +186,7 @@ export const managedService = {
     if (t.itemType === 'medicine') return api.put(`/schedules/medicine/${t.prescriptionId}/${t.medicineIndex}/${t.petId}/complete`, { time: t.rawTime }, h);
     if (t.itemType === 'daily') return api.put(`/schedules/daily/${t.id}/${t.petId}/complete`, {}, h);
     if (t.itemType === 'custom-task') return api.put(`/schedules/owner-task/${t.taskId || t.id}/${t.petId}/complete`, {}, h);
+    if (t.itemType === 'care') return api.put(`/schedules/care/${t.id}/${t.petId}/complete`, {}, h);
     return api.put(`/schedules/${t.id}/complete`, {}, h);
   },
 

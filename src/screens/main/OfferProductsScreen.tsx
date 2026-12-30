@@ -27,7 +27,7 @@ export default function OfferProductsScreen({ route, navigation }: any) {
 
   return (
     <FlatList
-      className="flex-1 bg-cream" contentContainerClassName="p-4 pb-8" columnWrapperClassName="gap-3" numColumns={2}
+      className="flex-1 bg-cream" contentContainerClassName="p-4 pb-8" columnWrapperClassName="gap-3" numColumns={2} removeClippedSubviews={false}
       data={loading ? [] : items} keyExtractor={(p) => p.id}
       refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }}
       ListEmptyComponent={loading ? <ProductGridSkeleton count={ids.length > 1 ? Math.min(ids.length, 6) : 2} /> : <Empty emoji="🛍️" title="These products are no longer available" body="The store may have removed them from this offer." />}

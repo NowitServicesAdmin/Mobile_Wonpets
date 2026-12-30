@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { AppModal } from '../AppFrame';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
 import { cn } from '../ui';
@@ -20,7 +21,7 @@ export function FilterSheetShell({ visible, count, onClose, onReset, onApply, ch
 }) {
   const [locked, setLocked] = useState(false);
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <AppModal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 justify-end bg-black/45">
         <Pressable className="flex-1" onPress={onClose} accessibilityLabel="Close filters" />
         <View className="bg-cream rounded-t-[28px] max-h-[90%]">
@@ -51,7 +52,7 @@ export function FilterSheetShell({ visible, count, onClose, onReset, onApply, ch
           </View>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </AppModal>
   );
 }
 

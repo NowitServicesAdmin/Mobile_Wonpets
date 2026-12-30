@@ -36,7 +36,7 @@ export default function WishlistScreen({ navigation }: any) {
   const list = useMemo(() => filterSortWishlist(saved, search, sort), [saved, search, sort]);
   if (!loaded.wishlist) return <WishlistSkeleton />;
   return (
-    <FlatList className="flex-1 bg-cream" contentContainerClassName="p-4 pb-8" columnWrapperClassName="gap-3" numColumns={2} data={list} keyExtractor={(p) => p.id}
+    <FlatList className="flex-1 bg-cream" contentContainerClassName="p-4 pb-8" columnWrapperClassName="gap-3" numColumns={2} removeClippedSubviews={false} data={list} keyExtractor={(p) => p.id}
       ListHeaderComponent={saved.length ? (
         <View className="gap-3 mb-3">
           <SearchBar value={search} onChangeText={setSearch} placeholder={`Search your ${saved.length} saved item${saved.length !== 1 ? 's' : ''}`} />

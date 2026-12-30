@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { Ionicons } from "@expo/vector-icons";
-import { googleConfigured } from "../GoogleSignInButton";
 import { getGoogleAccessToken } from "../../utils/googleBrowserAuth";
 import { toast } from "../WonPetsAlert";
 
@@ -150,10 +149,6 @@ export default function SocialSignInRow({
 
   const startGoogle = async () => {
     if (disabled || opening) return;
-    if (!googleConfigured) {
-      toast.info("Google sign-in isn't configured yet. Add the EXPO_PUBLIC_GOOGLE_* ids in .env.");
-      return;
-    }
     setOpening(true);
     try {
       const token = await getGoogleAccessToken(); // null = the person closed the browser

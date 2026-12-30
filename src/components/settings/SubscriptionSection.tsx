@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
@@ -7,13 +7,25 @@ import { WonPetsAlert, toast } from '../WonPetsAlert';
 import { Plan } from '../../data/settings';
 import { useSettings } from '../../context/SettingsContext';
 import { errorMessage } from '../../services/api';
-import { PaymentCancelled } from '../../utils/razorpay';
+import { settingsService } from '../../services/settings.service';
+import { APPLE_IAP, PaymentCancelled, PlanNotActivated, appleProductId, applePrices } from '../../utils/razorpay';
+import { useAuth } from '../../context/AuthContext';
 import { formatIsoDate } from '../../utils/petAge';
 import { inr } from '../../utils/orders';
+import { getRegion, hasRate, toInr } from '../../utils/region';
 import PlanUsageCard from './PlanUsageCard';
 
 const planBg: Record<string, string> = { basic: 'bg-sky-400', pro: 'bg-purple', premium: 'bg-primary' };
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+// Every payment is shown in the user's currency, like all other prices. A charge made in that
+// currency keeps its exact figure; anything else uses the INR value the server saved.
+type Charge = { amount: number; paidAmount?: number | null; paidCurrency?: string | null; status: string };
+const inrOf = (p: Charge) => {
+  const mine = getRegion().currency;
+  return p.paidCurrency === mine && hasRate(mine) ? toInr(Number(p.paidAmount)) : Number(p.amount) || 0;
+};
+const totalPaid = (list: Charge[]) => inr(list.filter((p) => p.status === 'paid').reduce((sum, p) => sum + inrOf(p), 0));
 
 /**
  * How plans work (the server enforces every rule here - this screen only explains them):
@@ -25,11 +37,53 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
  */
 export default function SubscriptionSection() {
   const { plans, yearlySaving, subscription: sub, expiredPlan: ended, cancelPlan, restorePlan, buyPlan } = useSettings();
+  const { user } = useAuth();
+  const [storePrices, setStorePrices] = useState<Record<string, string> | null>(null); // null = still loading
+  const [priceError, setPriceError] = useState('');
+  const [priceTry, setPriceTry] = useState(0);
   const [billing, setBilling] = useState<'monthly' | 'yearly'>(sub?.billing ?? ended?.billing ?? 'monthly');
   const [busy, setBusy] = useState(false);
 
+  const [tab, setTab] = useState<'active' | 'history'>('active');
+  const [history, setHistory] = useState<Awaited<ReturnType<typeof settingsService.getMyPaymentHistory>> | null>(null);
+  const [historyError, setHistoryError] = useState('');
+  const lastEndDate = sub?.renewsOn ?? ended?.endedOn;
+
+  // loaded up front (the tab shows the count); reloaded on opening a tab and after a purchase moves the end date
+  useEffect(() => {
+    let stale = false;
+    setHistoryError('');
+    settingsService.getMyPaymentHistory()
+      .then((list) => { if (!stale) setHistory(list); })
+      .catch((e) => { if (!stale) setHistoryError(errorMessage(e, 'Could not load your history.')); });
+    return () => { stale = true; };
+  }, [tab, lastEndDate]);
+
+  const day = (d?: string) => (d ? formatIsoDate(d.slice(0, 10)) : '-');
+
   const yearly = (m: number) => Math.round((m * 12 * (1 - yearlySaving / 100)) / 10) * 10; // same rounding as the server
-  const free = plans.find((p) => p.monthly === 0);
+
+  // iOS shows the App Store's own price, not the server's INR price
+  useEffect(() => {
+    if (!APPLE_IAP || !user?.id) return;
+    const ids = plans.filter((p) => p.monthly > 0).flatMap((p) => (['monthly', 'yearly'] as const).map((c) => appleProductId(p.id, c)));
+    if (!ids.length) return;
+    let stale = false; // the plan list changes once the server answers - ignore the older request
+    setStorePrices(null);
+    setPriceError('');
+    applePrices(user.id)
+      .then((found) => {
+        if (stale) return;
+        setStorePrices(found);
+        const missing = ids.filter((id) => !found[id]);
+        if (missing.length) setPriceError(__DEV__ ? `Not found in any RevenueCat offering: ${missing.join(', ')}.\nYour offerings contain: ${Object.keys(found).join(', ') || 'no products'}.` : 'Some plan prices are not available right now.');
+      })
+      .catch((e) => { if (!stale) { setStorePrices({}); setPriceError(errorMessage(e, 'Could not load prices.')); } });
+    return () => { stale = true; };
+  }, [plans, user?.id, priceTry]);
+  /** Price to show for a paid plan; undefined when the App Store has no such product. */
+  const priceOf = (p: Plan, cycle: 'monthly' | 'yearly'): string | undefined =>
+    APPLE_IAP ? storePrices?.[appleProductId(p.id, cycle)] : inr(cycle === 'yearly' ? yearly(p.monthly) : p.monthly);
   const paidId = sub?.planId ?? ended?.planId;
   // the paid plan on record - even if it has since been removed from the catalogue (shown by its stored name)
   const paidPlan: Plan | undefined = paidId
@@ -50,34 +104,51 @@ export default function SubscriptionSection() {
   const onCancel = async () => {
     const r = await WonPetsAlert.confirm(
       'Cancel your plan?',
-      `You keep every ${paidPlan!.name} benefit until ${formatIsoDate(sub!.renewsOn)}. No refund is issued, and you can restore it any time before then.`,
+      `You keep every ${paidPlan!.name} benefit until ${formatIsoDate(sub!.renewsOn)}. No refund is issued, and you can restore it any time before then.${user?.role === 'user' ? ' Buying another plan instead removes your current collaborators.' : ''}`,
       { confirmText: 'Cancel plan', cancelText: 'Keep plan' },
     );
     if (r.isConfirmed) run(cancelPlan, 'Plan cancelled. You keep access until it ends.');
   };
   const pay = async (p: Plan, cycle: 'monthly' | 'yearly', renewal: boolean) => {
     if (busy || p.monthly === 0) return;
-    const price = cycle === 'yearly' ? yearly(p.monthly) : p.monthly;
+    const price = priceOf(p, cycle);
     setBusy(true);
     try {
       await buyPlan(p, cycle);
       WonPetsAlert.success(
         renewal ? 'Plan renewed' : 'Plan activated',
-        renewal ? `Your ${p.name} plan is renewed (${inr(price)}/${cycle === 'yearly' ? 'year' : 'month'}).` : `You are now on the ${p.name} plan (${inr(price)}/${cycle === 'yearly' ? 'year' : 'month'}).`,
+        renewal ? `Your ${p.name} plan is renewed (${price}/${cycle === 'yearly' ? 'year' : 'month'}).` : `You are now on the ${p.name} plan (${price}/${cycle === 'yearly' ? 'year' : 'month'}).`,
       );
     } catch (e) {
       if (e instanceof PaymentCancelled) toast.info('Payment cancelled - your plan was not changed.');
+      else if (e instanceof PlanNotActivated) WonPetsAlert.error('Plan not activated', e.message);
       else WonPetsAlert.error('Payment failed', errorMessage(e, 'Could not complete the payment. If money was deducted, please contact support with your payment ID.'));
     } finally {
       setBusy(false);
     }
   };
-  const renewTitle = paidPlan ? `Renew ${paidPlan.name} · ${inr(billing === 'yearly' ? yearly(paidPlan.monthly) : paidPlan.monthly)}/${billing === 'yearly' ? 'yr' : 'mo'}` : '';
+  const pricesLoading = APPLE_IAP && !storePrices;
+  const renewPrice = paidPlan ? priceOf(paidPlan, billing) : undefined;
+  const renewTitle = renewPrice ? `Renew ${paidPlan!.name} · ${renewPrice}/${billing === 'yearly' ? 'yr' : 'mo'}` : '';
+
+  // a running plan keeps its card even if it has left the catalogue, so it can still be cancelled or restored
+  const cards = sub && paidPlan && !plans.some((p) => p.id === paidPlan.id) ? [paidPlan, ...plans] : plans;
 
   return (
     <View className="gap-3.5">
-      {/* ---------- status card ---------- */}
-      {ended ? (
+      {/* ---------- Active / History tabs ---------- */}
+      <View className="flex-row gap-3">
+        {(['active', 'history'] as const).map((t) => (
+          <Pressable key={t} onPress={() => setTab(t)} accessibilityRole="tab" accessibilityState={{ selected: tab === t }}
+            className={cn('flex-1 items-center rounded-2xl border py-3.5', tab === t ? 'bg-purple border-purple' : 'bg-white border-line')}>
+            <Text className={cn('font-extrabold', tab === t ? 'text-white' : 'text-ink')}>{t === 'active' ? 'Active' : history ? `History (${history.length})` : 'History'}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {tab === 'active' && (<>
+      {/* ---------- plan ended warning ---------- */}
+      {!!ended && (
         <View className={cn('rounded-2xl border p-3.5 gap-2', ended.state === 'paused' ? 'border-red/30 bg-red-soft' : 'border-yellow/40 bg-yellow-soft')}>
           <View className="flex-row gap-2.5 items-center">
             <Ionicons name={ended.state === 'paused' ? 'pause-circle' : 'time'} size={26} color={ended.state === 'paused' ? colors.red : colors.yellow} />
@@ -91,34 +162,9 @@ export default function SubscriptionSection() {
             </View>
           </View>
           {ended.state === 'grace' && <Text className={T.small}>Renewing now keeps your original billing date ({formatIsoDate(ended.endedOn)}).</Text>}
-          {paidPlan!.monthly > 0 && <Button disabled={busy} className="py-2.5" title={renewTitle} onPress={() => pay(paidPlan!, billing, true)} />}
+          {paidPlan!.monthly > 0 && !!renewPrice && <Button disabled={busy} className="py-2.5" title={renewTitle} onPress={() => pay(paidPlan!, billing, true)} />}
         </View>
-      ) : sub ? (
-        <View className={cn('rounded-2xl border p-3.5 gap-1.5', sub.state === 'expiring' && !cancelled ? 'border-yellow/40 bg-yellow-soft' : 'border-purple/30 bg-purple-soft/60')}>
-          <View className="flex-row items-center gap-2.5">
-            <Text className="text-3xl">{paidPlan!.emoji}</Text>
-            <View className="flex-1"><Text className={T.h3}>{paidPlan!.name} plan</Text><Text className={T.small}>{sub.billing === 'yearly' ? 'Billed yearly' : 'Billed monthly'} · prepaid</Text></View>
-            {cancelled ? <Chip label="Cancelled" tone="red" /> : sub.state === 'expiring' ? <Chip label={`Ends in ${plural(sub.daysLeft, 'day')}`} tone="yellow" /> : <Chip label="Active" tone="green" />}
-          </View>
-          <Text className={T.small}>
-            {cancelled
-              ? `Access until ${formatIsoDate(sub.renewsOn)}. No refund is issued, but you can restore it any time before then.`
-              : sub.state === 'expiring'
-                ? `Valid until ${formatIsoDate(sub.renewsOn)}. Renew now - the new period starts when this one ends, so you don't lose any days.`
-                : `Valid until ${formatIsoDate(sub.renewsOn)}.`}
-          </Text>
-          {!cancelled && sub.canRenew && paidPlan!.monthly > 0 && <Button disabled={busy} className="mt-1.5 py-2.5" title={renewTitle} onPress={() => pay(paidPlan!, billing, true)} />}
-          {cancelled
-            ? <Button disabled={busy} className="mt-1.5 py-2.5" title="Restore plan" onPress={() => run(restorePlan, 'Plan restored')} />
-            : <Pressable disabled={busy} onPress={onCancel}><Text className="text-red font-bold text-xs mt-1">Cancel plan</Text></Pressable>}
-        </View>
-      ) : free ? (
-        <View className="rounded-2xl border border-purple/30 bg-purple-soft/60 p-3.5 flex-row items-center gap-2.5">
-          <Text className="text-3xl">{free.emoji}</Text>
-          <View className="flex-1"><Text className={T.h3}>{free.name} plan</Text><Text className={T.small}>Free forever. Upgrade any time for more.</Text></View>
-          <Chip label="Active" tone="green" />
-        </View>
-      ) : null}
+      )}
 
       <PlanUsageCard />
 
@@ -132,34 +178,112 @@ export default function SubscriptionSection() {
         ))}
       </View>
 
+      {!!priceError && (
+        <View className="rounded-2xl border border-yellow/40 bg-yellow-soft p-3 gap-1.5">
+          <Text className={T.small}>{priceError}</Text>
+          <Pressable onPress={() => setPriceTry((n) => n + 1)}><Text className="text-purple font-bold text-xs">Try again</Text></Pressable>
+        </View>
+      )}
+
       {/* ---------- plan cards ---------- */}
-      {plans.map((p) => {
-        const isFree = p.monthly === 0;
+      {cards.map((p) => {
         const mine = p.id === paidId;
+        const isFree = p.monthly === 0 && !mine;
+        const active = mine && !!sub; // the running plan: cancel / restore live on this card
         const onFree = !hadPaid && isFree; // never bought a paid plan
         let label: string;
         let enabled = false;
         let renewal = false;
         if (isFree) label = onFree ? 'Current Plan' : 'Not available after a paid plan';
-        else if (mine && renewable) { label = ended ? `Renew ${p.name}` : 'Renew now'; enabled = !cancelled || !!ended; renewal = true; }
+        else if (mine && renewable && p.monthly > 0) { label = ended ? `Renew ${p.name}` : 'Renew now'; enabled = !cancelled || !!ended; renewal = true; }
         else if (mine) label = 'Current Plan';
         else if (lockedBySub) label = 'Cancel current plan first';
         else { label = running || ended ? `Switch to ${p.name}` : `Choose ${p.name}`; enabled = true; }
-        if (mine && cancelled && !ended) { label = 'Current Plan'; enabled = false; renewal = false; }
         const current = mine || onFree;
+        const price = isFree ? undefined : priceOf(p, billing);
+        if (!isFree && !price && enabled) { label = pricesLoading ? 'Loading price...' : 'Price not available'; enabled = false; }
+        const per = billing === 'yearly' ? 'year' : 'month';
+        const actual = p.actual ?? 0;
+        const strike = actual > p.monthly ? (billing === 'yearly' ? yearly(actual) : actual) : 0; // regular price during an offer
         return (
           <View key={p.id} className={cn('bg-white rounded-3xl p-4 gap-2 border', current ? 'border-2 border-purple' : 'border-line')}>
             <View className="flex-row items-center gap-2.5">
               <Text className="text-[34px]">{p.emoji}</Text><Text className={cn(T.h2, 'flex-1')}>{p.name}</Text>
-              <View style={{ backgroundColor: p.color }} className="px-2.5 py-1.5 rounded-lg"><Text className="text-white font-extrabold text-xs">{isFree ? 'FREE' : `${inr(billing === 'yearly' ? yearly(p.monthly) : p.monthly)}/${billing === 'yearly' ? 'year' : 'month'}`}</Text></View>
+              {!(mine && p.monthly === 0) && <View style={{ backgroundColor: p.color }} className="px-2.5 py-1.5 rounded-lg"><Text className="text-white font-extrabold text-xs">{isFree ? 'FREE' : price ? `${price}/${per}` : pricesLoading ? '...' : 'N/A'}</Text></View>}
             </View>
-            {p.features.map((f) => <View key={f} className="flex-row gap-2 items-center"><Ionicons name="checkmark" size={16} color={colors.green} /><Text className={T.body}>{f}</Text></View>)}
-            <Button title={busy && enabled ? 'Please wait...' : label} disabled={!enabled || busy} className={enabled ? planBg[p.id] : undefined} onPress={() => pay(p, billing, renewal)} />
+            {strike > 0 && (
+              <View className="flex-row justify-end items-center gap-2">
+                <Text className="text-[11px] font-bold text-green">Launch offer</Text>
+                <Text className={cn(T.small, 'line-through')}>{inr(strike)}/{per}</Text>
+              </View>
+            )}
+            {p.features.map((f) => <View key={f} className="flex-row gap-2 items-center"><Ionicons name="checkmark" size={16} color={colors.green} /><Text className={cn(T.body, 'flex-1')}>{f}</Text></View>)}
+            {active && (
+              <View className="flex-row items-center gap-2 mt-1">
+                {cancelled ? <Chip label="Cancelled" tone="red" /> : sub!.state === 'expiring' ? <Chip label={`Ends in ${plural(sub!.daysLeft, 'day')}`} tone="yellow" /> : <Chip label="Active" tone="green" />}
+                <Text className={cn(T.small, 'flex-1')}>
+                  {sub!.billing === 'yearly' ? 'Billed yearly' : 'Billed monthly'} · {cancelled ? 'access until' : 'valid until'} {formatIsoDate(sub!.renewsOn)}
+                </Text>
+              </View>
+            )}
+            {active && cancelled ? (
+              <Button disabled={busy} title="Restore plan" onPress={() => run(restorePlan, 'Plan restored')} />
+            ) : (
+              <>
+                {(!active || enabled) && <Button title={busy && enabled ? 'Please wait...' : label} disabled={!enabled || busy} className={enabled ? planBg[p.id] : undefined} onPress={() => pay(p, billing, renewal)} />}
+                {active && (
+                  <Pressable disabled={busy} onPress={onCancel} className="border-[1.5px] border-red rounded-full py-3 items-center">
+                    <Text className="text-red font-extrabold">Cancel plan</Text>
+                  </Pressable>
+                )}
+              </>
+            )}
           </View>
         );
       })}
 
-      <Text className={cn(T.small, 'text-center')}>Plans are prepaid and non-refundable. When a plan ends you get a short grace period with full access and reminders - nothing is deleted.</Text>
+      </>)}
+
+      {/* ---------- full subscription history ---------- */}
+      {tab === 'history' && !!history?.length && (
+        <View className="bg-purple rounded-3xl p-4 flex-row items-center justify-between gap-3">
+          <View>
+            <Text className="text-white font-bold text-xs">Total paid</Text>
+            <Text className="text-white text-xs">{plural(history.filter((h) => h.status === 'paid').length, 'payment')}</Text>
+          </View>
+          <Text className="flex-1 text-right text-white font-black text-xl">{totalPaid(history)}</Text>
+        </View>
+      )}
+      {tab === 'history' && (
+        <View className="bg-white rounded-3xl p-4 gap-3 border border-line">
+          {historyError ? <Text className="text-red text-xs">{historyError}</Text>
+          : !history ? <Text className={T.small}>Loading...</Text>
+          : !history.length ? <Text className={T.small}>No subscription history yet.</Text>
+          : history.map((h) => {
+            const now = Date.now();
+            const [label, tone] = h.status !== 'paid' ? [h.status, 'red' as const]
+              : h.replaced ? ['Cancelled', 'yellow' as const]
+              : h.startDate && new Date(h.startDate).getTime() > now ? ['Upcoming', 'yellow' as const]
+              : h.endDate && new Date(h.endDate).getTime() > now ? ['Current', 'green' as const]
+              : ['Ended', 'red' as const];
+            return (
+              <View key={h._id} className="border-t border-line pt-3 gap-1">
+                <View className="flex-row items-center justify-between gap-2">
+                  <Text className={cn(T.body, 'flex-1 font-extrabold capitalize')}>{h.planName} · {h.billingCycle}{h.notes === 'renewal' ? ' · renewal' : ''}</Text>
+                  <Text className="font-extrabold text-ink">{inr(inrOf(h))}</Text>
+                </View>
+                <Text className={T.small}>{day(h.startDate)} to {day(h.endDate)}</Text>
+                <View className="flex-row items-center justify-between gap-2">
+                  <Text className={cn(T.small, 'flex-1')}>Paid {day(h.paidAt ?? h.createdAt)}{h.paymentId ? ` · ${h.paymentId}` : ''}</Text>
+                  <Chip label={label} tone={tone} />
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      )}
+
+      {tab === 'active' && <Text className={cn(T.small, 'text-center')}>Plans are prepaid and non-refundable. When a plan ends you get a short grace period with full access and reminders - nothing is deleted.</Text>}
     </View>
   );
 }

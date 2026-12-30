@@ -14,13 +14,6 @@ console.log('[API CONFIG]', {
 /** Origin of the backend (for relative image paths such as /uploads/x.png). */
 export const API_ORIGIN = API_URL.replace(/\/api$/, '');
 
-/** Google sign-in client ids (optional). Leave empty to hide the feature behind a "not configured" message. */
-export const GOOGLE = {
-  webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '',
-  androidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || '',
-  iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '',
-};
-
 /** OPTIONAL. The Settings > Language switcher works without it (same free Google Translate the web widget uses). Set a Cloud Translation v2 key only if you want the official, billed API. */
 export const TRANSLATE_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_TRANSLATE_API_KEY?.trim() || '';
 

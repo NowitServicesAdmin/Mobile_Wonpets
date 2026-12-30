@@ -2,7 +2,7 @@
   "expo": {
     "name": "Won Pet Pro",
     "slug": "wonpet-mobile",
-    "version": "1.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "scheme": [
@@ -55,7 +55,8 @@
       ],
       "expo-status-bar",
       "expo-web-browser",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-sharing"
     ],
     "extra": {
       "eas": {

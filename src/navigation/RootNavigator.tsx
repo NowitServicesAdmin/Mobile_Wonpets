@@ -1,4 +1,5 @@
 import React from 'react';
+import { useAppDimensions } from '../components/AppFrame';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
@@ -43,6 +44,7 @@ const Stack = createNativeStackNavigator();
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.bg, primary: colors.primary } };
 
 export default function RootNavigator() {
+  const { framed } = useAppDimensions(); // a full-screen modal would leave the tablet column
   const { loading, onboarded, user } = useAuth();
   if (loading) return <SplashScreen />;
 
@@ -75,7 +77,7 @@ export default function RootNavigator() {
             <Stack.Screen name="Pets" component={PetsScreen} options={{ headerShown: true, title: 'My Pets', headerTintColor: colors.text }} />
             <Stack.Screen name="BookAppointment" component={BookAppointmentScreen} options={{ headerShown: true, title: 'Book Appointment', headerTintColor: colors.text }} />
             <Stack.Screen name="AppointmentDetail" component={AppointmentDetailScreen} options={{ headerShown: true, title: 'Appointment', headerTintColor: colors.text }} />
-            <Stack.Screen name="VideoCall" component={VideoCallScreen} options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+            <Stack.Screen name="VideoCall" component={VideoCallScreen} options={{ presentation: framed ? 'card' : 'fullScreenModal', gestureEnabled: false }} />
             <Stack.Screen name="Prescription" component={PrescriptionScreen} options={{ headerShown: true, title: 'Prescription', headerTintColor: colors.text }} />
             <Stack.Screen name="Cart" component={CartScreen} options={{ headerShown: true, title: 'My Cart', headerTintColor: colors.text }} />
             <Stack.Screen name="OfferProducts" component={OfferProductsScreen} options={({ route }: any) => ({ headerShown: true, title: route.params?.title || 'Offer products', headerTintColor: colors.text })} />

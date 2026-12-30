@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Image, ImageBackground, Linking, Pressable, Text, View, useWindowDimensions, ListViewToken } from 'react-native';
+import { FlatList, Image, ImageBackground, Linking, Pressable, Text, View, ListViewToken } from 'react-native';
+import { useAppDimensions } from '../AppFrame';
 import { cn } from '../ui';
 import { CarouselSlide } from '../../services/store.service';
 
@@ -25,7 +26,7 @@ export type OfferTarget =
  * store / category -> filters the store, product -> product page, external -> opens the link.
  */
 export default function OfferCarousel({ slides, onOpen }: { slides: CarouselSlide[]; onOpen: (t: OfferTarget) => void }) {
-  const { width: screenW } = useWindowDimensions();
+  const { width: screenW } = useAppDimensions();
   const width = screenW - 32; // matches the store's p-4 padding
   const list = useRef<FlatList<CarouselSlide>>(null);
   const [index, setIndex] = useState(0);

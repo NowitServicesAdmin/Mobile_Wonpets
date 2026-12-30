@@ -3,7 +3,7 @@ import { AdditionalInfo, Collaborator, EndedPlan, Invitation, NotificationPrefs,
 import { plans as fallbackPlans } from '../data/mock';
 import { settingsService } from '../services/settings.service';
 import { useAuth } from './AuthContext';
-import { payWithRazorpay } from '../utils/razorpay';
+import { APPLE_IAP, appleProductId, buyWithApple, payWithRazorpay, PlanNotActivated } from '../utils/razorpay';
 
 type Doc = SettingsDoc & { id?: string };
 type Ctx = {
@@ -23,7 +23,8 @@ type Ctx = {
   refreshSubscription: () => Promise<void>;
   cancelPlan: () => Promise<void>;
   restorePlan: () => Promise<void>;
-  /** Paid plan purchase: server creates the Razorpay order -> checkout sheet -> server verifies the signature and activates. Throws PaymentCancelled if the sheet is closed. */
+  /** Paid plan purchase. iOS: Apple In-App Purchase (RevenueCat) -> server sync. Elsewhere: Razorpay order -> checkout -> server verifies and activates.
+   *  Throws PaymentCancelled if the sheet is closed. */
   buyPlan: (plan: Plan, billing: 'monthly' | 'yearly') => Promise<void>;
   info: AdditionalInfo;
   /** True once the Additional Information answer (or failure) has arrived - lets the header / form show a skeleton first. */
@@ -106,12 +107,28 @@ export function SettingsProvider({ children, scope = 'owner' }: { children: Reac
     setSubscription(s.current); setExpiredPlan(s.expired); if (l) setLimits(l);
   };
 
+  const syncApple = async (productId: string) => {
+    try { await settingsService.syncAppleSubscription(productId); }
+    catch (e: any) {
+      throw new PlanNotActivated(e?.status === 404
+        ? 'Your purchase went through, but our server cannot verify iPhone purchases yet, so your plan has not changed.'
+        : `Your purchase went through, but your plan was not activated: ${e?.message} Please contact support.`);
+    }
+    await refreshSub();
+  };
+
   return (
     <SettingsContext.Provider value={{
       loading, ready, reload, plans, yearlySaving, subscription, expiredPlan, limits, refreshSubscription: refreshSub,
       cancelPlan: async () => { await settingsService.cancelSubscription(); await refreshSub(); },
       restorePlan: async () => { await settingsService.restoreSubscription(); await refreshSub(); },
       buyPlan: async (plan, billing) => {
+        if (APPLE_IAP) {
+          const productId = appleProductId(plan.id, billing);
+          await buyWithApple(user!.id, productId);
+          await syncApple(productId);
+          return;
+        }
         const init = await settingsService.initiateSubscription(plan.id, billing);
         if (init.requiresPayment) {
           if (!init.order || !init.keyId) throw new Error('Could not start the payment. Please try again.');

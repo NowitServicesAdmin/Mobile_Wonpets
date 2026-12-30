@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Modal, Pressable, StatusBar, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, StatusBar, Text, View } from 'react-native';
+import { AppModal } from './AppFrame';
 import { WebView } from 'react-native-webview';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -109,7 +110,7 @@ export default function RazorpayWebViewHost() {
   };
 
   return (
-    <Modal visible={!!pending} animationType="slide" statusBarTranslucent onRequestClose={askCancel}>
+    <AppModal visible={!!pending} animationType="slide" statusBarTranslucent onRequestClose={askCancel}>
       <StatusBar barStyle="light-content" />
       <View style={{ flex: 1, backgroundColor: CREAM }}>
         {/* Header */}
@@ -180,6 +181,6 @@ export default function RazorpayWebViewHost() {
           </View>
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 }

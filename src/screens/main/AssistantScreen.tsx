@@ -21,7 +21,7 @@ import { doctorService } from '../../services/doctor.service';
 import { smService, courierHandles, OrderAction, SMOrder, SMProduct } from '../../services/storeManager.service';
 import { payWithRazorpay, PaymentCancelled } from '../../utils/razorpay';
 import { getCurrentCoords } from '../../utils/location';
-import { inr } from '../../utils/orders';
+import { appointmentBill, inr } from '../../utils/orders';
 import DateStrip, { buildDays, isoLocal } from '../../components/common/DateStrip';
 import { toast } from '../../components/WonPetsAlert';
 import { usePets } from '../../context/PetsContext';
@@ -116,7 +116,7 @@ const todayIso = () => isoLocal(new Date());
 const prettyDay = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** Date strip + the doctor's free times for the chosen day. Used by booking and by reschedule. */
-function SlotChooser({ doctorId, onPick }: { doctorId: string; onPick: (isoDate: string, time24: string) => void }) {
+function SlotChooser({ doctorId, onPick, onQuote }: { doctorId: string; onPick: (isoDate: string, time24: string) => void; onQuote?: (q: { fee?: number; serviceCharge?: number }) => void }) {
   const days = useMemo(() => buildDays(10), []);
   const [day, setDay] = useState(days[0].key);
   const [slots, setSlots] = useState<Slot[]>([]);
@@ -126,7 +126,7 @@ function SlotChooser({ doctorId, onPick }: { doctorId: string; onPick: (isoDate:
     let live = true;
     setLoading(true); setNote('');
     appointmentsService.slots(doctorId, day).then(
-      (r) => { if (!live) return; const free = r.slots.filter((s) => !s.isBreak && s.available); setSlots(free); setNote(free.length ? '' : r.message || 'No free slots on this day. Please pick another day.'); },
+      (r) => { if (!live) return; onQuote?.({ fee: r.fee, serviceCharge: r.serviceCharge }); const free = r.slots.filter((s) => !s.isBreak && s.available); setSlots(free); setNote(free.length ? '' : r.message || 'No free slots on this day. Please pick another day.'); },
       (e) => { if (live) { setSlots([]); setNote(errorMessage(e)); } },
     ).finally(() => live && setLoading(false));
     return () => { live = false; };
@@ -167,6 +167,9 @@ function BookingFlow({ pets, user, addBot, addUser, onEnd, onBooked }: {
   const [addrs, setAddrs] = useState<Address[]>([]);
   const [addr, setAddr] = useState<Address>();
   const [loading, setLoading] = useState(false);
+  // server's price: fee + service charge is what Razorpay collects
+  const [quote, setQuote] = useState<{ fee?: number; serviceCharge?: number }>({});
+  const bill = appointmentBill(quote.fee ?? doc?.fee, quote.serviceCharge);
 
   const choosePet = (p: Pet) => { setPet(p); addBot(`Booking for ${p.name}. How would you like the visit?`); setStep('mode'); };
 
@@ -189,10 +192,11 @@ function BookingFlow({ pets, user, addBot, addUser, onEnd, onBooked }: {
       if (!list.length) { addBot(`I couldn't find a doctor for ${m} within ${r.maxDistanceKm} km. Try a different visit type.`); setStep('mode'); return; }
       appointmentsService.visitTypes().then((v) => v.length && setVisitTypes(v), () => {});
       setDoctors(list);
+      setQuote({ serviceCharge: r.serviceCharge });
       addBot(r.doctors.every((d) => d.onlineOnly) ? 'No clinics are nearby, so these are doctors who offer online consultations. Pick one.' : `Here are doctors near you for ${m}. Pick one.`);
     } catch (e) { addBot(`I couldn't load doctors. ${errorMessage(e)}`); setStep('mode'); } finally { setLoading(false); }
   };
-  const pickDoctor = (d: Doctor) => { addUser(d.name); setDoc(d); addBot(`Great, ${d.name}${d.fee ? ` (${inr(d.fee)})` : ''}. Pick a day and a time.`); setStep('slot'); };
+  const pickDoctor = (d: Doctor) => { addUser(d.name); setDoc(d); setQuote((q) => ({ serviceCharge: q.serviceCharge })); addBot(`Great, ${d.name}${d.fee ? ` (${inr(appointmentBill(d.fee, quote.serviceCharge).total)} including service charge)` : ''}. Pick a day and a time.`); setStep('slot'); };
   const pickSlot = (date: string, time: string) => { addUser(`${prettyDay(date)}, ${to12h(time)}`); setWhen({ date, time }); addBot('What is the visit for?'); setStep('visit'); };
   const pickVisit = (v: string) => {
     addUser(v); setVisit(v);
@@ -203,7 +207,7 @@ function BookingFlow({ pets, user, addBot, addUser, onEnd, onBooked }: {
   };
   // the visit type is passed in because the state has not updated yet
   const summaryLater = (v: string, a?: Address) => {
-    addBot(`**Booking summary**\n- Pet: ${pet?.name}\n- Vet: ${doc?.name}${doc?.clinic ? ` (${doc.clinic})` : ''}\n- Visit: ${mode}, ${v}\n- When: ${when ? `${prettyDay(when.date)}, ${to12h(when.time)}` : ''}${a ? `\n- Address: ${a.doorNo ? `${a.doorNo}, ` : ''}${a.area}` : ''}\n- Fee: ${inr(doc?.fee ?? 0)}\n\nTap below to pay and confirm.`);
+    addBot(`**Booking summary**\n- Pet: ${pet?.name}\n- Vet: ${doc?.name}${doc?.clinic ? ` (${doc.clinic})` : ''}\n- Visit: ${mode}, ${v}\n- When: ${when ? `${prettyDay(when.date)}, ${to12h(when.time)}` : ''}${a ? `\n- Address: ${a.doorNo ? `${a.doorNo}, ` : ''}${a.area}` : ''}\n- Consultation fee: ${inr(bill.fee)}\n- Service charge: ${inr(bill.serviceCharge)}\n- **Total: ${inr(bill.total)}**\n\nTap below to pay and confirm.`);
   };
   const pickAddr = (a: Address) => { addUser(`${a.addressType}: ${a.area}`); setAddr(a); setStep('confirm'); summaryLater(visit, a); };
 
@@ -216,7 +220,15 @@ function BookingFlow({ pets, user, addBot, addUser, onEnd, onBooked }: {
         keyId: init.keyId, orderId: init.order.id, amountPaise: init.order.amount, title: 'WON PET PRO', description: `Consultation with ${doc.name}`,
         prefill: { name: user?.name, email: user?.email, contact: user?.phone },
       });
-      const appt = await appointmentsService.verifyPayment(paid);
+      let appt: Appointment;
+      try {
+        appt = await appointmentsService.verifyPayment(paid);
+      } catch (e) {
+        // money has left the account: never offer "Pay" again from here
+        addBot(`Your payment went through, but I couldn't confirm the booking. ${errorMessage(e)}\n\nCheck your appointments before paying again.`, { links: [{ label: 'View appointments', path: '/owner/appointments' }] });
+        onEnd();
+        return;
+      }
       onBooked(appt);
       addBot(`✅ Payment received and your appointment is confirmed.\n\n**${pet.name}** with **${doc.name}** on ${prettyDay(when.date)} at ${to12h(when.time)}.`, { links: [{ label: 'View appointments', path: '/owner/appointments' }] });
       onEnd();
@@ -240,15 +252,15 @@ function BookingFlow({ pets, user, addBot, addUser, onEnd, onBooked }: {
             <View style={{ flex: 1 }}>
               <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '800', color: colors.ink }}>{d.name}</Text>
               <Text numberOfLines={1} style={{ fontSize: 11.5, color: '#64748B' }}>{[d.spec, d.clinic].filter(Boolean).join(' • ')}</Text>
-              <Text style={{ fontSize: 11.5, color: '#64748B' }}>{d.distanceKm ? `${d.distanceKm.toFixed(1)} km • ` : ''}{d.rating ? `★ ${d.rating} • ` : ''}{inr(d.fee || 0)}</Text>
+              <Text style={{ fontSize: 11.5, color: '#64748B' }}>{d.distanceKm ? `${d.distanceKm.toFixed(1)} km • ` : ''}{d.rating ? `★ ${d.rating} • ` : ''}{inr(appointmentBill(d.fee, quote.serviceCharge).total)} incl. service charge</Text>
             </View>
             <Ionicons name="chevron-forward" size={14} color="#CBD5E1" />
           </Pressable>
         )))}
-        {step === 'slot' && doc && <SlotChooser doctorId={doc.id} onPick={pickSlot} />}
+        {step === 'slot' && doc && <SlotChooser doctorId={doc.id} onPick={pickSlot} onQuote={setQuote} />}
         {step === 'visit' && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{visitTypes.map((v) => <Pill key={v} label={v} onPress={() => pickVisit(v)} />)}</View>}
         {step === 'address' && <View style={{ gap: 6 }}>{addrs.map((a) => <Pill key={a.id} label={`${a.addressType}: ${a.area}`} onPress={() => pickAddr(a)} />)}</View>}
-        {step === 'confirm' && <Pill on label={`Pay ${inr(doc?.fee ?? 0)} & confirm`} onPress={pay} />}
+        {step === 'confirm' && <Pill on label={`Pay ${inr(bill.total)} & confirm`} onPress={pay} />}
         {step === 'paying' && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><ActivityIndicator color={colors.primary} /><Note text="Completing your payment..." /></View>}
         {step !== 'paying' && <View style={{ flexDirection: 'row' }}><Pill danger label="Cancel booking" onPress={cancel} /></View>}
       </Panel>

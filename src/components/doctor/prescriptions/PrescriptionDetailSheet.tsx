@@ -1,5 +1,6 @@
 import React from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { AppModal } from '../../AppFrame';
 import { Ionicons } from '@expo/vector-icons';
 import { fmtDate, Prescription, StatusBadge } from './PrescriptionCard';
 
@@ -25,7 +26,7 @@ export default function PrescriptionDetailSheet({ visible, prescription: p, onCl
 }) {
   if (!p) return null;
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <AppModal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View className="flex-1 justify-end bg-black/40">
         <View className="bg-[#FFF9F4] rounded-t-3xl max-h-[90%]">
           <View className="flex-row items-center justify-between px-4 py-3 border-b border-orange-200">
@@ -93,6 +94,6 @@ export default function PrescriptionDetailSheet({ visible, prescription: p, onCl
           </View>
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 }

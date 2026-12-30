@@ -1,11 +1,9 @@
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
+import { getGoogleWebClientId } from "../config/appStatus";
+import { API_URL } from "../config/env";
 
 WebBrowser.maybeCompleteAuthSession();
-
-export const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? "";
-// Use your existing API base URL here (no trailing slash)
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "";
 
 function extractParams(url: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -27,14 +25,14 @@ function extractParams(url: string): Record<string, string> {
 
 /** Returns a Google access token, or null if the user cancelled. Throws on real errors. */
 export async function getGoogleAccessToken(): Promise<string | null> {
-  if (!GOOGLE_WEB_CLIENT_ID) throw new Error("Google Web Client ID is missing.");
+  const clientId = await getGoogleWebClientId();
 
   const returnUrl = Linking.createURL("google-auth");
   const redirectUri = `${API_URL}/auth/google/bounce`;
 
   const authUrl =
     "https://accounts.google.com/o/oauth2/v2/auth" +
-    `?client_id=${encodeURIComponent(GOOGLE_WEB_CLIENT_ID)}` +
+    `?client_id=${encodeURIComponent(clientId)}` +
     `&redirect_uri=${encodeURIComponent(redirectUri)}` +
     "&response_type=token" +
     `&scope=${encodeURIComponent("openid email profile")}` +

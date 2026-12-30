@@ -1,10 +1,13 @@
-import { NativeModules, TurboModuleRegistry } from 'react-native';
+import { NativeModules, Platform, TurboModuleRegistry } from 'react-native';
 
 export type RazorpayResult = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 
 export class PaymentCancelled extends Error {
   constructor() { super('Payment was cancelled.'); }
 }
+
+/** The store took the purchase but our server did not switch the plan on. */
+export class PlanNotActivated extends Error {}
 
 export type RazorpayOptions = {
   keyId: string;
@@ -64,5 +67,50 @@ export async function payWithRazorpay(opts: RazorpayOptions): Promise<RazorpayRe
     if (e instanceof PaymentCancelled) throw e;
     if (e?.code === 0 || e?.code === 2 || /cancel/i.test(e?.description || '')) throw new PaymentCancelled();
     throw new Error(e?.description || e?.message || 'Payment failed. Please try again.');
+  }
+}
+/* ------------------------- iOS: Apple In-App Purchase via RevenueCat ------------------------- */
+// Apple only allows digital plans to be sold through In-App Purchase, so iOS never opens Razorpay for them.
+export const APPLE_IAP = Platform.OS === 'ios';
+const RC_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY || '';
+
+/** Product ids as named in RevenueCat, shared by every role: basic_, pro_ and premium_ + month or year. */
+export const appleProductId = (planId: string, billing: 'monthly' | 'yearly') =>
+  `${planId}_${billing === 'yearly' ? 'year' : 'month'}`;
+
+let rcConfigured = false;
+
+/** The RevenueCat SDK, signed in as this account. */
+async function revenueCat(userId: string) {
+  // a Test Store key crashes release builds, so it only works in development builds
+  if (!RC_KEY || (!__DEV__ && RC_KEY.startsWith('test_'))) throw new Error('Plans cannot be bought on iPhone yet.');
+  const Purchases = require('react-native-purchases').default;
+  // flag set in the same tick as configure(), so two calls at once cannot configure twice
+  if (!rcConfigured) { Purchases.configure({ apiKey: RC_KEY, appUserID: userId }); rcConfigured = true; }
+  else if ((await Purchases.getAppUserID()) !== userId) await Purchases.logIn(userId);
+  return Purchases;
+}
+
+// Read through Offerings, not getProducts(): Expo Go (RevenueCat's preview mode) only supports Offerings.
+async function storePackages(userId: string): Promise<any[]> {
+  const Purchases = await revenueCat(userId);
+  const { all } = await Purchases.getOfferings();
+  return Object.values(all).flatMap((o: any) => o.availablePackages);
+}
+
+/** Store prices by product id, for every product in any RevenueCat offering. */
+export async function applePrices(userId: string): Promise<Record<string, string>> {
+  const packages = await storePackages(userId);
+  return Object.fromEntries(packages.map((p) => [p.product.identifier, p.product.priceString]));
+}
+
+export async function buyWithApple(userId: string, productId: string): Promise<void> {
+  const pack = (await storePackages(userId)).find((p) => p.product.identifier === productId);
+  if (!pack) throw new Error('This plan is not available in the App Store yet.');
+  try {
+    await (await revenueCat(userId)).purchasePackage(pack);
+  } catch (e: any) {
+    if (e?.userCancelled) throw new PaymentCancelled();
+    throw new Error(e?.message || 'Payment failed. Please try again.');
   }
 }

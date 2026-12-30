@@ -1,9 +1,7 @@
 import React, { useState } from "react";
 import { GoogleButton } from "./auth/AuthUI";
 import { toast } from "./WonPetsAlert";
-import { GOOGLE_WEB_CLIENT_ID, getGoogleAccessToken } from "../utils/googleBrowserAuth";
-
-export const googleConfigured = Boolean(GOOGLE_WEB_CLIENT_ID);
+import { getGoogleAccessToken } from "../utils/googleBrowserAuth";
 
 export default function GoogleSignInButton({
   onToken,
@@ -28,5 +26,5 @@ export default function GoogleSignInButton({
     }
   };
 
-  return <GoogleButton disabled={disabled || opening || !googleConfigured} onPress={start} />;
+  return <GoogleButton disabled={disabled || opening} onPress={start} />;
 }

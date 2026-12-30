@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Linking, Modal, Pressable, ScrollView, Share, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
+import { AppModal, useAppDimensions } from '../../components/AppFrame';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme';
@@ -32,7 +33,7 @@ const Block = ({ icon, title, children }: { icon: IconName; title: string; child
 
 export default function ListingDetailScreen({ route, navigation }: any) {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width } = useAppDimensions();
   const { listings, addRecent, markSold, deleteListing, loadListing } = useResell();
   const { startConversation } = useChat();
   const l = listings.find((x) => x.id === route.params.id);
@@ -192,7 +193,7 @@ export default function ListingDetailScreen({ route, navigation }: any) {
           </View>
         )}
       </View>
-      <Modal visible={offerOpen} transparent animationType="slide" onRequestClose={() => setOfferOpen(false)}>
+      <AppModal visible={offerOpen} transparent animationType="slide" onRequestClose={() => setOfferOpen(false)}>
         <Pressable className="flex-1 bg-black/50 justify-end" onPress={() => setOfferOpen(false)}>
           <Pressable onPress={() => {}} style={{ paddingBottom: Math.max(insets.bottom, 16) }} className="bg-white rounded-t-3xl p-5 gap-3">
             <Text className={T.h2}>Make an offer</Text>
@@ -205,7 +206,7 @@ export default function ListingDetailScreen({ route, navigation }: any) {
             <Button title="Send offer in chat" disabled={!isValidOffer(offer) || chatting} onPress={sendOffer} />
           </Pressable>
         </Pressable>
-      </Modal>
+      </AppModal>
     </View>
   );
 }

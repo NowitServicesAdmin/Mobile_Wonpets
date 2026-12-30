@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { AppModal } from '../AppFrame';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
 import { Button, Chip, Field, T } from '../ui';
@@ -94,7 +95,7 @@ export default function AddressSheet({ visible, address, onClose, onSave }: {
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <AppModal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 justify-end bg-black/40">
         <Pressable className="flex-1" onPress={onClose} />
         <View className="bg-white rounded-t-[28px] max-h-[90%]">
@@ -138,6 +139,6 @@ export default function AddressSheet({ visible, address, onClose, onSave }: {
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </AppModal>
   );
 }

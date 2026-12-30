@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import { AppModal } from '../../AppFrame';
 import { toast } from '../../WonPetsAlert';
 import { errorMessage } from '../../../services/api';
 import { callPanelApi } from '../../../services/callPanel.service';
@@ -41,7 +42,7 @@ export default function AiNoteSheet({ visible, appointmentId, petName, onClose }
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
+    <AppModal visible={visible} transparent animationType="fade" onRequestClose={close}>
       <View className="flex-1 items-center justify-center bg-black/50 p-4">
         <View className="w-full bg-white rounded-3xl overflow-hidden">
           <View className="px-5 py-4 bg-orange-100 border-b border-orange-200">
@@ -82,6 +83,6 @@ export default function AiNoteSheet({ visible, appointmentId, petName, onClose }
           </View>
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 }

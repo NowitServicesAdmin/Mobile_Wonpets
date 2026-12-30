@@ -9,7 +9,7 @@ import { petsService, PetInput, scheduleService, RawSchedule } from "../services
 import { appointmentsService } from "../services/appointments.service";
 import { to12h } from "../services/mappers";
 
-export type ItemType = "daily" | "custom-task" | "schedule" | "medicine" | "appointment";
+export type ItemType = "daily" | "custom-task" | "schedule" | "medicine" | "care" | "appointment";
 export type ScheduleItem = {
   id: string;
   petId: string;
@@ -109,6 +109,7 @@ function mapScheduleItem(s: RawSchedule): ScheduleItem {
   if (s.itemType === "daily-task") return { ...base, id: String(s.templateId || s._id), itemType: "daily" };
   if (s.itemType === "custom-task") return { ...base, id: String(s.taskId || s._id), taskId: String(s.taskId || s._id), itemType: "custom-task" };
   if (s.itemType === "medicine") return { ...base, id: String(s._id), itemType: "medicine", prescriptionId: String(s.prescriptionId), medicineIndex: s.medicineIndex, rawTime: s.time };
+  if (s.itemType === "care") return { ...base, id: String(s._id), itemType: "care" };
   return { ...base, id: String(s._id), itemType: "schedule" };
 }
 
@@ -303,7 +304,9 @@ export function PetsProvider({ children }: { children: React.ReactNode }) {
           ? scheduleService.completeOwnerTask(item.taskId || item.id, item.petId)
           : item.itemType === "medicine"
             ? scheduleService.completeMedicine(item.prescriptionId!, item.medicineIndex!, item.petId, item.rawTime || item.time)
-            : scheduleService.completeOneOff(item.id);
+            : item.itemType === "care"
+              ? scheduleService.completeCare(item.id, item.petId)
+              : scheduleService.completeOneOff(item.id);
     call.catch((e) => {
       mark("upcoming");
       toast.error(errorMessage(e, "Could not mark the task as completed."));

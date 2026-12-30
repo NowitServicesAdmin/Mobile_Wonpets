@@ -1,4 +1,5 @@
 import React from 'react';
+import { useAppDimensions } from '../components/AppFrame';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { colors } from '../theme';
@@ -52,6 +53,7 @@ const page = (title: string) => ({ headerShown: true, title, headerTintColor: co
 
 /** Everything a signed-in doctor can open (web /doctor/* pages). */
 export default function DoctorNavigator() {
+  const { framed } = useAppDimensions(); // a full-screen modal would leave the tablet column
   return (
     <NavigationContainer theme={theme}>
       <Stack.Navigator screenOptions={{ headerShown: false, headerStyle: { backgroundColor: colors.bg }, headerShadowVisible: false, headerTitleStyle: { fontWeight: '800', fontSize: 18, color: colors.text } }}>
@@ -81,7 +83,7 @@ export default function DoctorNavigator() {
         <Stack.Screen name="Search" component={SearchScreen} options={page('Search')} />
         <Stack.Screen name="Chat" component={ChatScreen} options={page('Messages')} />
         <Stack.Screen name="ChatThread" component={ChatThreadScreen} />
-        <Stack.Screen name="VideoCall" component={VideoCallScreen} options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+        <Stack.Screen name="VideoCall" component={VideoCallScreen} options={{ presentation: framed ? 'card' : 'fullScreenModal', gestureEnabled: false }} />
         <Stack.Screen name="AiAssistant" component={AssistantScreen} options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="Legal" component={LegalScreen} options={page('Terms & Policies')} />
       </Stack.Navigator>

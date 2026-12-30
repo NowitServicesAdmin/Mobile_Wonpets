@@ -67,9 +67,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     autoRegionSent.current = false;
     await tokenStore.clear();
     forgetRemembered(); // remembered Store / Resell filters belong to the signed-out user
-    // Logging out returns to the landing (onboarding) screens, not straight to Sign in / Sign up.
-    await AsyncStorage.removeItem(KEY_ONB);
-    setOnboarded(false);
     await persist(null);
   }, []);
 

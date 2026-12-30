@@ -1,5 +1,6 @@
 import React from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { AppModal } from '../AppFrame';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
 import { T } from '../ui';
@@ -12,7 +13,7 @@ export default function BottomSheet({
   children: React.ReactNode; footer?: React.ReactNode; scroll?: boolean;
 }) {
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <AppModal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
         <View className="flex-1 justify-end bg-black/40">
           <Pressable className="flex-1" onPress={onClose} accessibilityLabel="Close" />
@@ -29,6 +30,6 @@ export default function BottomSheet({
           </View>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </AppModal>
   );
 }

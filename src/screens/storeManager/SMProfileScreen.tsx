@@ -67,7 +67,7 @@ const LIST: Item[] = [
   page('pickup', 'Where couriers collect your parcels', 'blue'),
   page('documents', 'Business licence, GST, identity', 'purple'),
   page('invite', 'Invite friends to WONPET', 'orange'),
-  page('region', 'Country, time zone and currency', 'blue'),
+  // HIDDEN (language & region): page('region', 'Country, time zone and currency', 'blue'),
   page('faq', 'Quick answers', 'purple'),
   page('support', 'We are here to help', 'green'),
   page('legal', 'Terms, privacy, refund & versions', 'blue'),

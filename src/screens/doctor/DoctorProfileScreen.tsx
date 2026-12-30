@@ -366,8 +366,8 @@ const ACCOUNT: Item[] = [
 ];
 const PREFS: Item[] = [
   page('prefs', 'Email, alerts, reminders', 'yellow'),
-  page('language', 'Choose the language the app is shown in', 'blue'),
-  page('region', 'Country, time zone and currency', 'green'),
+  // HIDDEN (language & region): page('language', 'Choose the language the app is shown in', 'blue'),
+  // HIDDEN (language & region): page('region', 'Country, time zone and currency', 'green'),
 ];
 // only appears once an owner has sent this doctor a collaboration request
 const SHARING: Item[] = [page('shared', 'Pets owners shared with you', 'pink')];

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Image, Modal, Pressable, Text, View } from 'react-native';
+import { Animated, Image, Pressable, Text, View } from 'react-native';
+import { AppModal } from './AppFrame';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -76,7 +77,7 @@ export function AlertHost() {
 
   return (
     <>
-      <Modal visible={!!alert} transparent animationType="fade" onRequestClose={() => finish(false)}>
+      <AppModal visible={!!alert} transparent animationType="fade" onRequestClose={() => finish(false)}>
         <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: 'rgba(15,23,42,0.55)' }}>
           {!!cfg && (
             <View className="w-full max-w-[380px] bg-white rounded-[28px] overflow-hidden">
@@ -108,7 +109,7 @@ export function AlertHost() {
             </View>
           )}
         </View>
-      </Modal>
+      </AppModal>
 
       {!!note && (
         <Animated.View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 8, left: 16, right: 16, alignItems: 'center', opacity: fade, transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }] }}>

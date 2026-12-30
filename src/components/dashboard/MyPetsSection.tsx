@@ -1,5 +1,6 @@
 import React from 'react';
-import { FlatList, Linking, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { FlatList, Linking, Pressable, Text, View } from 'react-native';
+import { useAppDimensions } from '../AppFrame';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
 import PetAvatar from '../PetAvatar';
@@ -26,7 +27,7 @@ const GAP = 10;
 
 /** Slim pet cards: photo + details on top, one footer row with chips and edit / delete. Tapping the top of a card opens the profile. */
 export default function MyPetsSection({ pets, onOpen, onEdit, onDelete, onFavorite, onAdd, onViewAll }: Props) {
-  const { width } = useWindowDimensions();
+  const { width } = useAppDimensions();
   // screen padding (14 x 2) + panel padding (14 x 2) are subtracted; with several pets the next card peeks in from the right
   const inner = width - 56;
   const cardW = pets.length > 1 ? Math.min(300, Math.round(inner * 0.86)) : inner;
@@ -93,7 +94,7 @@ type SharedProps = {
  * A shared pet is told apart by its "Shared by X" tag, and it has Chat / Email owner instead of favourite / edit / delete.
  */
 export function SharedWithMeSection({ pets, loading, onOpen, onChat, onViewAll, onChatOwners }: SharedProps) {
-  const { width } = useWindowDimensions();
+  const { width } = useAppDimensions();
   const inner = width - 56;
   const cardW = pets.length > 1 ? Math.min(300, Math.round(inner * 0.86)) : inner;
   const miniBtn = 'w-8 h-8 rounded-full bg-white border border-line items-center justify-center active:opacity-70';

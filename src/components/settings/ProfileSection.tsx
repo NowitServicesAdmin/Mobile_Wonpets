@@ -6,8 +6,8 @@ import { colors } from '../../theme';
 import { Button, Field, T, cn } from '../ui';
 import { WonPetsAlert } from '../WonPetsAlert';
 import LocationPicker from './LocationPicker';
-import LanguageSection from './LanguageSection';
-import RegionSection from './RegionSection';
+// HIDDEN (language & region): import LanguageSection from './LanguageSection';
+// HIDDEN (language & region): import RegionSection from './RegionSection';
 import { FormSkeleton } from '../Skeletons';
 import { AdditionalInfo } from '../../data/settings';
 import { PlaceDetails } from '../../services/location.service';
@@ -15,7 +15,7 @@ import { errorMessage } from '../../services/api';
 import { authService } from '../../services/auth.service';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
-import { useLanguage } from '../../context/LanguageContext';
+// HIDDEN (language & region): import { useLanguage } from '../../context/LanguageContext';
 import useFormDirty from '../../hooks/useFormDirty';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -48,14 +48,14 @@ function LockedRow({ icon, label, value }: { icon: IconName; label: string; valu
 export default function ProfileSection() {
   const { user, updateProfile, signOut } = useAuth();
   const { info, infoLoaded, saveInfo } = useSettings();
-  const { language } = useLanguage();
+  // HIDDEN (language & region): const { language } = useLanguage();
   const [name, setName] = useState(user?.name ?? '');
   const [gender, setGender] = useState<'male' | 'female'>(user?.gender === 'male' ? 'male' : 'female');
   const [photo, setPhoto] = useState<string | undefined>(user?.profileImage);
   const [newPhoto, setNewPhoto] = useState<string | undefined>();
   const [f, setF] = useState<AdditionalInfo>(info);
-  const [langOpen, setLangOpen] = useState(false);
-  const [regionOpen, setRegionOpen] = useState(false);
+  // HIDDEN (language & region): const [langOpen, setLangOpen] = useState(false);
+  // HIDDEN (language & region): const [regionOpen, setRegionOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [savedCount, setSavedCount] = useState(0);
@@ -166,7 +166,8 @@ export default function ProfileSection() {
         )}
       </Section>
 
-      {/* language (applies immediately) */}
+      {/* HIDDEN (language & region): remove this comment wrapper to show them again
+      // language (applies immediately)
       <View className="bg-white rounded-3xl border border-orange-100 overflow-hidden">
         <Pressable onPress={() => setLangOpen((o) => !o)} accessibilityRole="button" accessibilityLabel="Language" accessibilityState={{ expanded: langOpen }} className="flex-row items-center gap-2.5 p-4 active:bg-cream">
           <View className="w-8 h-8 rounded-xl bg-blue-soft items-center justify-center"><Ionicons name="language-outline" size={17} color={colors.blue} /></View>
@@ -177,7 +178,7 @@ export default function ProfileSection() {
         {langOpen && <View className="px-4 pb-4 border-t border-line pt-3"><LanguageSection /></View>}
       </View>
 
-      {/* region, time & currency (saved on its own, like the web) */}
+      // region, time & currency (saved on its own, like the web)
       <View className="bg-white rounded-3xl border border-orange-100 overflow-hidden">
         <Pressable onPress={() => setRegionOpen((o) => !o)} accessibilityRole="button" accessibilityLabel="Region, time and currency" accessibilityState={{ expanded: regionOpen }} className="flex-row items-center gap-2.5 p-4 active:bg-cream">
           <View className="w-8 h-8 rounded-xl bg-green-soft items-center justify-center"><Ionicons name="globe-outline" size={17} color={colors.green} /></View>
@@ -187,6 +188,7 @@ export default function ProfileSection() {
         </Pressable>
         {regionOpen && <View className="px-4 pb-4 border-t border-line pt-3"><RegionSection /></View>}
       </View>
+      */}
 
       <Button disabled={saving || deleting || !infoLoaded || !dirty || !name.trim()} title={saving ? 'Saving…' : 'Save Changes'} icon={<Ionicons name="checkmark-circle-outline" size={19} color="#fff" />} onPress={save} />
 

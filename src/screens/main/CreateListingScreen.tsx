@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, View, useWindowDimensions } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { useAppDimensions } from '../../components/AppFrame';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { colors } from '../../theme';
@@ -51,7 +52,7 @@ export default function CreateListingScreen({ route, navigation }: any) {
   const dirty = useFormDirty({ type, title, category, custom, breed, age, gender, brand, description, location, photos, price, original, condition, quantity, featured }, editing?.id ?? 'new');
   const priceOk = Number(price) > 0 && !(original && Number(original) < Number(price));
   const canSave = priceOk && (!editing || dirty);
-  const { width } = useWindowDimensions();
+  const { width } = useAppDimensions();
   const tile = Math.floor((width - 32 - 32 - 24) / 3);
   const cur = STEPS[step - 1];
   const discount = (original && price && Number(original) > Number(price) ? Math.round((1 - Number(price) / Number(original)) * 100) : 0);

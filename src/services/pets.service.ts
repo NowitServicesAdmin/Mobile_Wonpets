@@ -69,7 +69,7 @@ export type RawSchedule = {
   description?: string;
   time: string;
   status: string; // "upcoming" | "completed" | "pending"
-  itemType?: 'daily-task' | 'custom-task' | 'medicine';
+  itemType?: 'daily-task' | 'custom-task' | 'medicine' | 'care';
   templateId?: string;
   taskId?: string;
   prescriptionId?: string;
@@ -123,6 +123,9 @@ export const scheduleService = {
   },
   async completeOneOff(id: string) {
     await api.put(`/schedules/${id}/complete`);
+  },
+  async completeCare(id: string, petId: string) {
+    await api.put(`/schedules/care/${id}/${petId}/complete`);
   },
   async completeDaily(templateId: string, petId: string) {
     await api.put(`/schedules/daily/${templateId}/${petId}/complete`);

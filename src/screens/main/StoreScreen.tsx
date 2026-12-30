@@ -42,9 +42,10 @@ export function ProductCard({ item, navigation }: { item: Product; navigation: a
     setAdding(true);
     try { if (await addToCart(item.id)) toast.success('Added to cart'); } finally { setAdding(false); }
   };
+  // max-w keeps a lone last item half width; the card uses grow (not flex-1) so its height always comes from its content
   return (
-    <View className="flex-1">
-    <Pressable className="flex-1 bg-white rounded-3xl p-2.5 mb-3 gap-[3px] border border-orange-100 shadow-md shadow-orange-500/20 active:opacity-90" onPress={() => navigation.navigate('ProductDetail', { id: item.id })}>
+    <View className="flex-1 max-w-[48.5%]">
+    <Pressable className="grow bg-white rounded-3xl p-2.5 mb-3 gap-[3px] border border-orange-100 shadow-md shadow-orange-500/20 active:opacity-90" onPress={() => navigation.navigate('ProductDetail', { id: item.id })}>
       <View className="h-[120px] rounded-2xl bg-primary-soft items-center justify-center mb-1.5 overflow-hidden">
         {item.image ? <Image source={{ uri: item.image }} className="w-full h-full" resizeMode="contain" /> : <Text className="text-[56px]">{item.emoji}</Text>}
         <Pressable className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-white items-center justify-center" onPress={() => toggleWishlist(item.id)} accessibilityLabel="Favourite">
@@ -261,6 +262,7 @@ export default function StoreScreen({ navigation, route }: any) {
         contentContainerClassName="p-4 pb-8"
         columnWrapperClassName="gap-3"
         numColumns={2}
+        removeClippedSubviews={false} // Android can misplace grid rows after more are appended
         data={loading ? [] : shown}
         keyExtractor={(p) => p.id}
         refreshing={refreshing}

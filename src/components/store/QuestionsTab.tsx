@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { AppModal } from '../AppFrame';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
 import { Button, Chip, T, cn } from '../ui';
@@ -25,7 +26,7 @@ function AskSheet({ visible, productId, onClose }: { visible: boolean; productId
     setText(''); onClose();
   };
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <AppModal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 justify-end bg-black/40">
         <Pressable className="flex-1" onPress={onClose} />
         <View className="bg-white rounded-t-[28px] p-5 gap-4">
@@ -42,7 +43,7 @@ function AskSheet({ visible, productId, onClose }: { visible: boolean; productId
           <Button disabled={text.trim().length < MIN || busy} title={busy ? "Submitting…" : "Submit question"} onPress={submit} />
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </AppModal>
   );
 }
 

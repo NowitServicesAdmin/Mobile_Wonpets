@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { AppModal } from '../../components/AppFrame';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme';
@@ -126,14 +127,14 @@ export default function ChatThreadScreen({ route, navigation }: any) {
         </View>
       </View>
 
-      <Modal visible={!!menu} transparent animationType="fade" onRequestClose={() => setMenu(null)}>
+      <AppModal visible={!!menu} transparent animationType="fade" onRequestClose={() => setMenu(null)}>
         <Pressable onPress={() => setMenu(null)} className="flex-1 bg-black/40 justify-end p-4">
           <View className="bg-white rounded-3xl overflow-hidden">
             <Pressable onPress={() => { setEditing(menu); setText(menu!.text); setMenu(null); }} className="flex-row items-center gap-3 px-5 py-4 border-b border-line"><Ionicons name="pencil" size={18} color={colors.text} /><Text className="font-semibold text-ink">Edit message</Text></Pressable>
             <Pressable onPress={() => onDelete(menu!)} className="flex-row items-center gap-3 px-5 py-4"><Ionicons name="trash" size={18} color={colors.red} /><Text className="font-semibold text-red">Delete message</Text></Pressable>
           </View>
         </Pressable>
-      </Modal>
+      </AppModal>
     </KeyboardAvoidingView>
   );
 }

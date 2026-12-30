@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { AppModal } from '../AppFrame';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
@@ -71,7 +72,7 @@ export default function ClinicalNotes({ visible, onClose }: { visible: boolean; 
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={back}>
+    <AppModal visible={visible} animationType="slide" onRequestClose={back}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-cream">
         <View className="flex-1" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
           <View className="flex-row items-center px-3 py-3">
@@ -128,6 +129,6 @@ export default function ClinicalNotes({ visible, onClose }: { visible: boolean; 
           )}
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </AppModal>
   );
 }

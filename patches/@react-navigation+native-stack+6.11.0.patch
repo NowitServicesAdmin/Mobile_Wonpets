@@ -1,0 +1,63 @@
+diff --git a/node_modules/@react-navigation/native-stack/src/views/NativeStackView.native.tsx b/node_modules/@react-navigation/native-stack/src/views/NativeStackView.native.tsx
+index 3d2bd43..0a0f285 100644
+--- a/node_modules/@react-navigation/native-stack/src/views/NativeStackView.native.tsx
++++ b/node_modules/@react-navigation/native-stack/src/views/NativeStackView.native.tsx
+@@ -23,6 +23,7 @@ import {
+   useSafeAreaInsets,
+ } from 'react-native-safe-area-context';
+ import type { ScreenProps } from 'react-native-screens';
++import { SafeAreaView } from 'react-native-screens/experimental';
+ import {
+   Screen,
+   ScreenStack,
+@@ -43,6 +44,11 @@ import HeaderConfig from './HeaderConfig';
+ 
+ const isAndroid = Platform.OS === 'android';
+ 
++// iOS 26+ with react-native-screens 4.30+: screens are laid out UNDER the native
++// header, so the content has to be inset here.
++const isIOS26 = Platform.OS === 'ios' && parseInt(Platform.Version, 10) >= 26;
++const ContentInset = isIOS26 ? SafeAreaView : React.Fragment;
++
+ const MaybeNestedStack = ({
+   options,
+   route,
+@@ -361,17 +367,28 @@ const SceneView = ({
+                 }
+                 style={styles.scene}
+               >
+-                <MaybeNestedStack
+-                  options={options}
+-                  route={route}
+-                  presentation={presentation}
+-                  headerHeight={headerHeight}
+-                  headerTopInsetEnabled={headerTopInsetEnabled}
++                <ContentInset
++                  {...(isIOS26 && {
++                    edges: {
++                      top:
++                        header === undefined &&
++                        headerShown !== false &&
++                        !headerTransparent,
++                    },
++                  })}
+                 >
+-                  <HeaderBackContext.Provider value={headerBack}>
+-                    {render()}
+-                  </HeaderBackContext.Provider>
+-                </MaybeNestedStack>
++                  <MaybeNestedStack
++                    options={options}
++                    route={route}
++                    presentation={presentation}
++                    headerHeight={headerHeight}
++                    headerTopInsetEnabled={headerTopInsetEnabled}
++                  >
++                    <HeaderBackContext.Provider value={headerBack}>
++                      {render()}
++                    </HeaderBackContext.Provider>
++                  </MaybeNestedStack>
++                </ContentInset>
+                 {header !== undefined && headerShown !== false ? (
+                   <View
+                     onLayout={(e) => {

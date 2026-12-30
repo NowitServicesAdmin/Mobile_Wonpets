@@ -8,9 +8,9 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from "react-native";
+import { useAppDimensions } from "../../components/AppFrame";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -67,7 +67,7 @@ export default function AuthLayout({
 }: Props) {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useAppDimensions();
 
   // illustration: ~78% of the width, but never taller than a fifth of the screen
   const artW = art ? Math.min(width * 0.78, height * 0.2 * ratio(IMG[art])) : 0;

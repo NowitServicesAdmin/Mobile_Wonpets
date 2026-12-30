@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Keyboard, Pressable, ScrollView, Share, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Image, Keyboard, Pressable, ScrollView, Share, Text, View, type ScrollViewInstance } from 'react-native';
+import { useAppDimensions } from '../../components/AppFrame';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme';
@@ -55,7 +56,7 @@ export default function ProductDetailScreen({ route, navigation }: any) {
   const [contactOpen, setContactOpen] = useState(false);
   const [imgIdx, setImgIdx] = useState(0);
   const [tab, setTab] = useState<Tab>('Details');
-  const { width } = useWindowDimensions();
+  const { width } = useAppDimensions();
   const { bottom } = useSafeAreaInsets();
   const scroller = useRef<ScrollViewInstance>(null);
   const tabsY = useRef(0);

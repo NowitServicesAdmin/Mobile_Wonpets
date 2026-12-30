@@ -457,3 +457,13 @@ import { orderedRange } from '../src/utils/priceScale';
 assert.deepEqual(orderedRange(5000, 1000), { min: 1000, max: 5000 });
 assert.deepEqual(orderedRange(5000, 0), { min: 5000, max: 0 });
 console.log('price slider tests passed');
+
+// app update gate (min / max version)
+import { compareVersions, updateKind } from '../src/utils/version';
+assert.equal(compareVersions('1.10.0', '1.9.9') > 0, true);
+assert.equal(compareVersions('1.1', '1.1.0'), 0);
+assert.equal(updateKind('1.1.0', '1.2.0', '1.3.0'), 'force');
+assert.equal(updateKind('1.1.0', '1.1.0', '1.2.0'), 'optional');
+assert.equal(updateKind('1.1.0', '1.0.0', '1.1.0'), null);
+assert.equal(updateKind('2.0.0', '1.0.0', '1.1.0'), null);
+console.log('version gate tests passed');

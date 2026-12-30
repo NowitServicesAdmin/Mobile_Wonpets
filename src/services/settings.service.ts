@@ -108,12 +108,12 @@ export const settingsService = {
   /* ------------------------------- subscription ------------------------------- */
   /** Plans are managed per role on the server (PlanGroup): owners see the customer plans, doctors and store managers see their own. */
   async getPlans(role: string = 'user'): Promise<{ plans: Plan[]; yearlySaving?: number }> {
-    const planRole = role === 'doctor' ? 'doctor' : role === 'store manager' ? 'store manager' : 'customer';
+    const planRole = role === 'doctor' ? 'doctor' : role === 'store_manager' ? 'store manager' : 'customer';
     const { data } = await api.get('/subscriptions/plans', { params: { role: planRole } });
     return {
       yearlySaving: data.yearlySaving,
       plans: (data.plans || []).map((p: any): Plan => ({
-        id: p.id, name: p.name, emoji: p.icon || '🐾', monthly: Number(p.monthlyPrice) || 0, features: p.features || [],
+        id: p.id, name: p.name, emoji: p.icon || '🐾', monthly: Number(p.monthlyPrice) || 0, actual: Number(p.actualPrice) || 0, features: p.features || [],
         color: PLAN_COLORS[p.button] || PLAN_COLORS[p.ribbon] || '#7C3AED', popular: !!p.popular,
       })),
     };
@@ -148,6 +148,11 @@ export const settingsService = {
       },
     };
   },
+  /** Every payment ever made for a plan, newest first. */
+  async getMyPaymentHistory() {
+    const { data } = await api.get('/subscriptions/payment-history');
+    return (data.payments || []) as { _id: string; planName: string; billingCycle: string; amount: number; currency?: string; paidAmount?: number | null; paidCurrency?: string | null; status: string; startDate?: string; endDate?: string; paidAt?: string; createdAt?: string; paymentId?: string; notes?: string; replaced?: boolean }[];
+  },
   /** What the current plan allows and how much of it is used (drives the "Your plan limits" card). */
   async getMyLimits(): Promise<PlanLimits> {
     const { data } = await api.get('/subscriptions/limits');
@@ -169,6 +174,11 @@ export const settingsService = {
   },
   async activateSubscription(p: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) {
     await api.post('/subscriptions/activate', p);
+  },
+
+  /** iOS: the server checks with RevenueCat that this product was paid for, then activates the plan. */
+  async syncAppleSubscription(productId: string) {
+    await api.post('/subscriptions/revenuecat/sync', { productId });
   },
 
   /* ------------------------------- collaborators ------------------------------- */

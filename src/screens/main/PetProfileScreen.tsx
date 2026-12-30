@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { AppModal } from '../../components/AppFrame';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
@@ -197,7 +198,7 @@ export default function PetProfileScreen({ route, navigation }: any) {
       </ScrollView>
 
       {/* Edit pet (bottom sheet) */}
-      <Modal visible={editing} transparent animationType="slide" onRequestClose={() => setEditing(false)}>
+      <AppModal visible={editing} transparent animationType="slide" onRequestClose={() => setEditing(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 justify-end bg-black/40">
           <Pressable className="flex-1" onPress={() => setEditing(false)} />
           <View className="bg-white rounded-t-[28px] p-5 gap-3.5">
@@ -211,7 +212,7 @@ export default function PetProfileScreen({ route, navigation }: any) {
             <Button title="Save changes" disabled={!form.name.trim() || !editChanged} onPress={saveEdit} />
           </View>
         </KeyboardAvoidingView>
-      </Modal>
+      </AppModal>
     </>
   );
 }

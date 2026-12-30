@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from "react";
 import {
   FlatList,
-  Modal,
   Pressable,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { AppModal } from "./AppFrame";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../theme";
 import { COUNTRIES, Country, isEmailInput } from "../utils/identifier";
@@ -81,7 +81,7 @@ export default function IdentifierField({
         />
       </View>
 
-      <Modal
+      <AppModal
         visible={open}
         transparent
         animationType="slide"
@@ -146,7 +146,7 @@ export default function IdentifierField({
             />
           </Pressable>
         </Pressable>
-      </Modal>
+      </AppModal>
     </View>
   );
 }

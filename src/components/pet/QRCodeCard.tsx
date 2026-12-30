@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, Share, Text, View } from 'react-native';
+import { Pressable, Share, Text, View } from 'react-native';
+import { AppModal } from '../AppFrame';
 import { Ionicons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
 import { colors } from '../../theme';
@@ -29,7 +30,7 @@ export default function QRCodeCard({ pet }: { pet: Pet }) {
         <Ionicons name="expand-outline" size={20} color={colors.primary} />
       </Pressable>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <AppModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable onPress={() => setOpen(false)} className="flex-1 bg-black/50 items-center justify-center p-6">
           <Pressable className="bg-white rounded-[28px] p-6 items-center self-stretch gap-3">
             <Text className={T.h2}>{pet.name}</Text>
@@ -42,7 +43,7 @@ export default function QRCodeCard({ pet }: { pet: Pet }) {
             <Button className="self-stretch" variant="neutral" title="Close" onPress={() => setOpen(false)} />
           </Pressable>
         </Pressable>
-      </Modal>
+      </AppModal>
     </>
   );
 }

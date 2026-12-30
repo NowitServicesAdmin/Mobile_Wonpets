@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { AppModal } from '../AppFrame';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme';
@@ -36,7 +37,7 @@ export default function DeliverToBar({ navigation }: { navigation: any }) {
         <Ionicons name="chevron-down" size={15} color={colors.muted} />
       </Pressable>
 
-      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+      <AppModal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <View className="flex-1 justify-end bg-black/40">
           <Pressable className="flex-1" onPress={() => setOpen(false)} />
           <View className="bg-white rounded-t-[28px] p-5 gap-3" style={{ paddingBottom: Math.max(bottom, 20) }}>
@@ -63,7 +64,7 @@ export default function DeliverToBar({ navigation }: { navigation: any }) {
             <Button title="Add a new address at checkout" variant="outline" onPress={() => { setOpen(false); navigation.navigate('Checkout'); }} />
           </View>
         </View>
-      </Modal>
+      </AppModal>
       <AddressSheet visible={!!editing} address={editing} onClose={() => setEditing(null)} onSave={saveAddress} />
     </>
   );

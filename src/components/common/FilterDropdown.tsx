@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useAppDimensions } from '../AppFrame';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme';
@@ -50,7 +51,7 @@ export default function FilterDropdown({ title, sections, value, onApply, compac
   const [optionMenu, setOptionMenu] = useState<{ key: string; anchor: Anchor } | null>(null);
   const [draft, setDraft] = useState<FilterValues>(value);
   const ref = useAnchorRef();
-  const { width: screenWidth, height } = useWindowDimensions();
+  const { width: screenWidth, height } = useAppDimensions();
   const insets = useSafeAreaInsets();
   const count = Object.values(value).reduce((n, v) => n + v.length, 0);
 

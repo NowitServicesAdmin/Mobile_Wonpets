@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Modal, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
+import { AppModal } from '../AppFrame';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
 import { T } from '../ui';
@@ -36,7 +37,7 @@ export default function PetContactSheet({ visible, productId, petName, onClose }
   );
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <AppModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable className="flex-1 bg-black/40 items-center justify-center p-5" onPress={onClose}>
         <Pressable className="w-full max-w-[380px] bg-white rounded-3xl p-5 gap-3.5" onPress={() => {}}>
           <View className="flex-row items-start justify-between gap-3">
@@ -70,6 +71,6 @@ export default function PetContactSheet({ visible, productId, petName, onClose }
           )}
         </Pressable>
       </Pressable>
-    </Modal>
+    </AppModal>
   );
 }

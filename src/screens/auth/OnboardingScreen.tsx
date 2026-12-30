@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { FlatList, Image, ImageSourcePropType, LayoutChangeEvent, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { FlatList, Image, ImageSourcePropType, LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useAppDimensions } from '../../components/AppFrame';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
@@ -9,30 +10,51 @@ import { Button, cn } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { gradients } from '../../theme';
 
-type Slide = { kind: string; image: ImageSourcePropType; ratio: number; line1: string; line2: string; body: string };
+type Badge = { image: ImageSourcePropType; ratio: number; x: number; y: number; w: number };
+type Slide = {
+  kind: string;
+  art: ImageSourcePropType;
+  badges: Badge[];
+  line1: string;
+  line2: string;
+  body: string;
+};
 
-// ratio = image width / image height
+// Every artwork is ART_RATIO (width / height) with its edges already faded to transparent.
+// Badge x, y and w are fractions of the artwork width; ratio = badge width / height.
+const ART_RATIO = 1080 / 1140;
 const slides: Slide[] = [
   {
     kind: 'health',
-    image: require('../../assets/onboard-pets.png'),
-    ratio: 1448 / 1086,
+    art: require('../../assets/onboarding/art-pets.png'),
+    badges: [
+      { image: require('../../assets/onboarding/badge-track-health.png'), ratio: 308 / 247, x: 0.02, y: 0.04, w: 0.29 },
+      { image: require('../../assets/onboarding/badge-records.png'), ratio: 292 / 256, x: 0.36, y: 0.02, w: 0.27 },
+      { image: require('../../assets/onboarding/badge-habits.png'), ratio: 279 / 256, x: 0.7, y: 0.04, w: 0.27 },
+    ],
     line1: 'Monitor Your Pet’s',
     line2: 'Health & Wellbeing',
     body: 'Track health, build good habits, and keep all your pet records in one place.',
   },
   {
     kind: 'vet',
-    image: require('../../assets/onboard-vet.png'),
-    ratio: 1199 / 1312,
+    art: require('../../assets/onboarding/art-vet.png'),
+    badges: [
+      { image: require('../../assets/onboarding/badge-appointments.png'), ratio: 327 / 259, x: 0.02, y: 0.04, w: 0.29 },
+      { image: require('../../assets/onboarding/badge-doctor.png'), ratio: 382 / 264, x: 0.33, y: 0.02, w: 0.33 },
+      { image: require('../../assets/onboarding/badge-medical-records.png'), ratio: 321 / 274, x: 0.69, y: 0.04, w: 0.29 },
+    ],
     line1: 'Book Appointments &',
     line2: 'Consult Doctors',
     body: 'Schedule visits, get online consultations, and manage all medical records easily.',
   },
   {
     kind: 'shop',
-    image: require('../../assets/onboard-shop.png'),
-    ratio: 1307 / 1179,
+    art: require('../../assets/onboarding/art-shop.png'),
+    badges: [
+      { image: require('../../assets/onboarding/badge-shopping.png'), ratio: 391 / 338, x: 0.12, y: 0.05, w: 0.31 },
+      { image: require('../../assets/onboarding/badge-coupons.png'), ratio: 390 / 341, x: 0.58, y: 0.05, w: 0.3 },
+    ],
     line1: 'Shop for Pet Essentials',
     line2: '& Save More',
     body: 'Buy food, accessories, and care products for your pet with exciting coupons and special offers.',
@@ -57,12 +79,29 @@ function WaveBackdrop() {
   );
 }
 
+/** Edge-faded photo that melts into the screen, with the feature badges on top. */
+function SlideArt({ slide, width }: { slide: Slide; width: number }) {
+  return (
+    <View style={{ width, height: width / ART_RATIO, alignSelf: 'center' }}>
+      <Image source={slide.art} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
+      {slide.badges.map((b, i) => (
+        <Image
+          key={i}
+          source={b.image}
+          style={{ position: 'absolute', left: b.x * width, top: b.y * width, width: b.w * width, height: (b.w * width) / b.ratio }}
+          resizeMode="contain"
+        />
+      ))}
+    </View>
+  );
+}
+
 export default function OnboardingScreen() {
   const { finishOnboarding } = useAuth();
   const [index, setIndex] = useState(0);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const ref = useRef<FlatList<Slide>>(null);
-  const { width: screenW } = useWindowDimensions();
+  const { width: screenW } = useAppDimensions();
   const last = index === slides.length - 1;
 
   const onLayout = (e: LayoutChangeEvent) => {
@@ -74,8 +113,8 @@ export default function OnboardingScreen() {
     else ref.current?.scrollToIndex({ index: index + 1, animated: true });
   };
 
-  // art box: as tall as the screen allows (never taller than ~1.05 x width), image fills it edge to edge
-  const artH = Math.max(160, Math.min(size.w * 1.0, size.h - TEXT_H - 12));
+  // full width unless the screen is too short to also fit the copy
+  const artH = Math.max(160, size.h - TEXT_H);
 
   return (
     <LinearGradient colors={gradients.screen} style={{ flex: 1 }}>
@@ -111,24 +150,16 @@ export default function OnboardingScreen() {
               keyExtractor={(s) => s.kind}
               getItemLayout={(_, i) => ({ length: size.w, offset: size.w * i, index: i })}
               onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / size.w))}
-              renderItem={({ item }) => {
-                let iw = size.w;
-                let ih = iw / item.ratio;
-                if (ih > artH) { ih = artH; iw = ih * item.ratio; }
-                return (
-                  <View style={{ width: size.w, height: size.h, justifyContent: 'flex-start', paddingTop: 4 }}>
-                    {/* artwork: full width, sitting right above the copy */}
-                    <View style={{ height: artH, alignItems: 'center', justifyContent: 'flex-end' }}>
-                      <Image source={item.image} style={{ width: iw, height: ih }} resizeMode="contain" />
-                    </View>
-                    <View className="items-center px-9 pt-2" style={{ height: TEXT_H }}>
+              renderItem={({ item }) => (
+                  <View style={{ width: size.w, height: size.h, justifyContent: 'flex-start' }}>
+                    <SlideArt slide={item} width={Math.min(size.w, artH * ART_RATIO)} />
+                    <View className="items-center px-9" style={{ height: TEXT_H, marginTop: -8 }}>
                       <Text className="text-[24px] leading-[30px] font-extrabold text-navy text-center">{item.line1}</Text>
                       <Text className="text-[24px] leading-[30px] font-extrabold text-primary text-center">{item.line2}</Text>
                       <Text className="text-[14px] leading-[20px] text-muted text-center mt-2">{item.body}</Text>
                     </View>
                   </View>
-                );
-              }}
+              )}
             />
           )}
         </View>

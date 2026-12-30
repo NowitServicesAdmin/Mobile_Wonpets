@@ -11,8 +11,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.wonpetpro.com/api",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "349450280890-urs1svl8pijf3fdke6k75sgnjvb34t7m.apps.googleusercontent.com"
+        "EXPO_PUBLIC_API_URL": "https://api.wonpetpro.com/api"
       }
     },
     "preview": {
@@ -21,8 +20,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://YOUR-STAGING-API-DOMAIN/api",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "349450280890-urs1svl8pijf3fdke6k75sgnjvb34t7m.apps.googleusercontent.com"
+        "EXPO_PUBLIC_API_URL": "https://api.wonpetpro.com/api"
       }
     },
     "production": {
@@ -32,8 +30,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.wonpetpro.com/api",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "349450280890-urs1svl8pijf3fdke6k75sgnjvb34t7m.apps.googleusercontent.com"
+        "EXPO_PUBLIC_API_URL": "https://api.wonpetpro.com/api"
       }
     }
   },
