@@ -8,7 +8,7 @@ import { Plan } from '../../data/settings';
 import { useSettings } from '../../context/SettingsContext';
 import { errorMessage } from '../../services/api';
 import { settingsService } from '../../services/settings.service';
-import { APPLE_IAP, PaymentCancelled, PlanNotActivated, appleProductId, applePrices } from '../../utils/razorpay';
+import { APPLE_IAP, PaymentCancelled, PlanNotActivated, AppleProduct, appleProductId, appleProducts } from '../../utils/razorpay';
 import { useAuth } from '../../context/AuthContext';
 import { formatIsoDate } from '../../utils/petAge';
 import { inr } from '../../utils/orders';
@@ -16,6 +16,11 @@ import { getRegion, hasRate, toInr } from '../../utils/region';
 import PlanUsageCard from './PlanUsageCard';
 
 const planBg: Record<string, string> = { basic: 'bg-sky-400', pro: 'bg-purple', premium: 'bg-primary' };
+/** A saved App Store price in its own currency, e.g. $44.99 or ₹3,999. */
+const storeMoney = (value: number, currency: string) => {
+  const digits = Number.isInteger(value) ? 0 : 2;
+  return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+};
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 // Every payment is shown in the user's currency, like all other prices. A charge made in that
@@ -38,10 +43,12 @@ const totalPaid = (list: Charge[]) => inr(list.filter((p) => p.status === 'paid'
 export default function SubscriptionSection() {
   const { plans, yearlySaving, subscription: sub, expiredPlan: ended, cancelPlan, restorePlan, buyPlan } = useSettings();
   const { user } = useAuth();
-  const [storePrices, setStorePrices] = useState<Record<string, string> | null>(null); // null = still loading
+  const [products, setProducts] = useState<Record<string, AppleProduct> | null>(null); // null = still loading
   const [priceError, setPriceError] = useState('');
   const [priceTry, setPriceTry] = useState(0);
-  const [billing, setBilling] = useState<'monthly' | 'yearly'>(sub?.billing ?? ended?.billing ?? 'monthly');
+  const [pickedBilling, setBilling] = useState<'monthly' | 'yearly' | null>(null); // null = toggle not touched
+  const paidBilling = sub?.billing ?? ended?.billing;
+  const billing = pickedBilling ?? paidBilling ?? 'monthly';
   const [busy, setBusy] = useState(false);
 
   const [tab, setTab] = useState<'active' | 'history'>('active');
@@ -63,27 +70,36 @@ export default function SubscriptionSection() {
 
   const yearly = (m: number) => Math.round((m * 12 * (1 - yearlySaving / 100)) / 10) * 10; // same rounding as the server
 
-  // iOS shows the App Store's own price, not the server's INR price
+  // iOS asks the App Store which products exist and in which currency this account pays
   useEffect(() => {
     if (!APPLE_IAP || !user?.id) return;
     const ids = plans.filter((p) => p.monthly > 0).flatMap((p) => (['monthly', 'yearly'] as const).map((c) => appleProductId(p.id, c)));
     if (!ids.length) return;
     let stale = false; // the plan list changes once the server answers - ignore the older request
-    setStorePrices(null);
+    setProducts(null);
     setPriceError('');
-    applePrices(user.id)
+    appleProducts(user.id)
       .then((found) => {
         if (stale) return;
-        setStorePrices(found);
+        setProducts(found);
         const missing = ids.filter((id) => !found[id]);
         if (missing.length) setPriceError(__DEV__ ? `Not found in any RevenueCat offering: ${missing.join(', ')}.\nYour offerings contain: ${Object.keys(found).join(', ') || 'no products'}.` : 'Some plan prices are not available right now.');
       })
-      .catch((e) => { if (!stale) { setStorePrices({}); setPriceError(errorMessage(e, 'Could not load prices.')); } });
+      .catch((e) => { if (!stale) { setProducts({}); setPriceError(errorMessage(e, 'Could not load prices.')); } });
     return () => { stale = true; };
   }, [plans, user?.id, priceTry]);
   /** Price to show for a paid plan; undefined when the App Store has no such product. */
-  const priceOf = (p: Plan, cycle: 'monthly' | 'yearly'): string | undefined =>
-    APPLE_IAP ? storePrices?.[appleProductId(p.id, cycle)] : inr(cycle === 'yearly' ? yearly(p.monthly) : p.monthly);
+  const priceOf = (p: Plan, cycle: 'monthly' | 'yearly'): string | undefined => {
+    if (!APPLE_IAP) return inr(cycle === 'yearly' ? yearly(p.monthly) : p.monthly);
+    const product = products?.[appleProductId(p.id, cycle)];
+    if (!product) return undefined;
+    const row = savedRow(p, product.currencyCode);
+    return row?.[cycle] ? storeMoney(row[cycle], row.currency) : product.priceString;
+  };
+  // The price saved in our database: for the user's region first, then for the currency the store reports
+  // (TestFlight often reports USD even for other countries). No saved row = the App Store's own price.
+  const savedRow = (p: Plan, storeCurrency: string) =>
+    [getRegion().currency, storeCurrency].map((c) => p.storePrices?.find((r) => r.currency === c)).find(Boolean);
   const paidId = sub?.planId ?? ended?.planId;
   // the paid plan on record - even if it has since been removed from the catalogue (shown by its stored name)
   const paidPlan: Plan | undefined = paidId
@@ -127,9 +143,16 @@ export default function SubscriptionSection() {
       setBusy(false);
     }
   };
-  const pricesLoading = APPLE_IAP && !storePrices;
+  const pricesLoading = APPLE_IAP && !products;
   const renewPrice = paidPlan ? priceOf(paidPlan, billing) : undefined;
   const renewTitle = renewPrice ? `Renew ${paidPlan!.name} · ${renewPrice}/${billing === 'yearly' ? 'yr' : 'mo'}` : '';
+
+  // the card can show a different currency from the one the store reports - say so before they buy
+  const otherCurrency = APPLE_IAP && plans.some((p) => {
+    const product = products?.[appleProductId(p.id, billing)];
+    const row = product && savedRow(p, product.currencyCode);
+    return !!row && row.currency !== product!.currencyCode;
+  });
 
   // a running plan keeps its card even if it has left the catalogue, so it can still be cancelled or restored
   const cards = sub && paidPlan && !plans.some((p) => p.id === paidPlan.id) ? [paidPlan, ...plans] : plans;
@@ -185,20 +208,23 @@ export default function SubscriptionSection() {
         </View>
       )}
 
+      {otherCurrency && <Text className={cn(T.small, 'text-center')}>Apple charges in your App Store account's currency. Check the amount on the payment sheet before you confirm.</Text>}
+
       {/* ---------- plan cards ---------- */}
       {cards.map((p) => {
-        const mine = p.id === paidId;
-        const isFree = p.monthly === 0 && !mine;
-        const active = mine && !!sub; // the running plan: cancel / restore live on this card
+        const samePlan = p.id === paidId;
+        const mine = samePlan && billing === paidBilling; // monthly and yearly are separate
+        const isFree = p.monthly === 0 && !samePlan;
+        const active = samePlan && !!sub; // the running plan: cancel / restore live on this card
         const onFree = !hadPaid && isFree; // never bought a paid plan
         let label: string;
         let enabled = false;
         let renewal = false;
         if (isFree) label = onFree ? 'Current Plan' : 'Not available after a paid plan';
-        else if (mine && renewable && p.monthly > 0) { label = ended ? `Renew ${p.name}` : 'Renew now'; enabled = !cancelled || !!ended; renewal = true; }
-        else if (mine) label = 'Current Plan';
+        else if (samePlan && renewable && p.monthly > 0 && (!cancelled || !!ended)) { label = ended ? `Renew ${p.name}` : 'Renew now'; enabled = true; renewal = true; }
+        else if (mine || (samePlan && p.monthly === 0)) label = 'Current Plan';
         else if (lockedBySub) label = 'Cancel current plan first';
-        else { label = running || ended ? `Switch to ${p.name}` : `Choose ${p.name}`; enabled = true; }
+        else { label = samePlan ? `Switch to ${billing}` : running || ended ? `Switch to ${p.name}` : `Choose ${p.name}`; enabled = true; }
         const current = mine || onFree;
         const price = isFree ? undefined : priceOf(p, billing);
         if (!isFree && !price && enabled) { label = pricesLoading ? 'Loading price...' : 'Price not available'; enabled = false; }
@@ -209,7 +235,7 @@ export default function SubscriptionSection() {
           <View key={p.id} className={cn('bg-white rounded-3xl p-4 gap-2 border', current ? 'border-2 border-purple' : 'border-line')}>
             <View className="flex-row items-center gap-2.5">
               <Text className="text-[34px]">{p.emoji}</Text><Text className={cn(T.h2, 'flex-1')}>{p.name}</Text>
-              {!(mine && p.monthly === 0) && <View style={{ backgroundColor: p.color }} className="px-2.5 py-1.5 rounded-lg"><Text className="text-white font-extrabold text-xs">{isFree ? 'FREE' : price ? `${price}/${per}` : pricesLoading ? '...' : 'N/A'}</Text></View>}
+              {!(samePlan && p.monthly === 0) && <View style={{ backgroundColor: p.color }} className="px-2.5 py-1.5 rounded-lg"><Text className="text-white font-extrabold text-xs">{isFree ? 'FREE' : price ? `${price}/${per}` : pricesLoading ? '...' : 'N/A'}</Text></View>}
             </View>
             {strike > 0 && (
               <View className="flex-row justify-end items-center gap-2">
@@ -227,10 +253,13 @@ export default function SubscriptionSection() {
               </View>
             )}
             {active && cancelled ? (
-              <Button disabled={busy} title="Restore plan" onPress={() => run(restorePlan, 'Plan restored')} />
+              <>
+                {!mine && p.monthly > 0 && <Button title={busy ? 'Please wait...' : label} disabled={!enabled || busy} className={enabled ? planBg[p.id] : undefined} onPress={() => pay(p, billing, renewal)} />}
+                <Button disabled={busy} title="Restore plan" onPress={() => run(restorePlan, 'Plan restored')} />
+              </>
             ) : (
               <>
-                {(!active || enabled) && <Button title={busy && enabled ? 'Please wait...' : label} disabled={!enabled || busy} className={enabled ? planBg[p.id] : undefined} onPress={() => pay(p, billing, renewal)} />}
+                {(!active || !mine || enabled) && <Button title={busy && enabled ? 'Please wait...' : label} disabled={!enabled || busy} className={enabled ? planBg[p.id] : undefined} onPress={() => pay(p, billing, renewal)} />}
                 {active && (
                   <Pressable disabled={busy} onPress={onCancel} className="border-[1.5px] border-red rounded-full py-3 items-center">
                     <Text className="text-red font-extrabold">Cancel plan</Text>

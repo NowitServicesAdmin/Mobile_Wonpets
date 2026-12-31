@@ -1,4 +1,5 @@
 import { NativeModules, Platform, TurboModuleRegistry } from 'react-native';
+import { REVENUECAT_IOS_KEY } from '../constants/applinks';
 
 export type RazorpayResult = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 
@@ -72,7 +73,7 @@ export async function payWithRazorpay(opts: RazorpayOptions): Promise<RazorpayRe
 /* ------------------------- iOS: Apple In-App Purchase via RevenueCat ------------------------- */
 // Apple only allows digital plans to be sold through In-App Purchase, so iOS never opens Razorpay for them.
 export const APPLE_IAP = Platform.OS === 'ios';
-const RC_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY || '';
+const RC_KEY = REVENUECAT_IOS_KEY.trim();
 
 /** Product ids as named in RevenueCat, shared by every role: basic_, pro_ and premium_ + month or year. */
 export const appleProductId = (planId: string, billing: 'monthly' | 'yearly') =>
@@ -98,10 +99,12 @@ async function storePackages(userId: string): Promise<any[]> {
   return Object.values(all).flatMap((o: any) => o.availablePackages);
 }
 
-/** Store prices by product id, for every product in any RevenueCat offering. */
-export async function applePrices(userId: string): Promise<Record<string, string>> {
+export type AppleProduct = { priceString: string; currencyCode: string };
+
+/** Every product in any RevenueCat offering, by product id. Its currency says which saved price to show. */
+export async function appleProducts(userId: string): Promise<Record<string, AppleProduct>> {
   const packages = await storePackages(userId);
-  return Object.fromEntries(packages.map((p) => [p.product.identifier, p.product.priceString]));
+  return Object.fromEntries(packages.map((p) => [p.product.identifier, p.product]));
 }
 
 export async function buyWithApple(userId: string, productId: string): Promise<void> {

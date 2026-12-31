@@ -114,7 +114,7 @@ export const settingsService = {
       yearlySaving: data.yearlySaving,
       plans: (data.plans || []).map((p: any): Plan => ({
         id: p.id, name: p.name, emoji: p.icon || '🐾', monthly: Number(p.monthlyPrice) || 0, actual: Number(p.actualPrice) || 0, features: p.features || [],
-        color: PLAN_COLORS[p.button] || PLAN_COLORS[p.ribbon] || '#7C3AED', popular: !!p.popular,
+        color: PLAN_COLORS[p.button] || PLAN_COLORS[p.ribbon] || '#7C3AED', popular: !!p.popular, storePrices: p.storePrices || [],
       })),
     };
   },

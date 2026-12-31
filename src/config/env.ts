@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { WEB_URL as APP_WEB_URL } from '../constants/applinks';
 
 const fallback = Platform.OS === 'android' ? 'http://10.0.2.2:5000/api' : 'http://localhost:5000/api';
 
@@ -22,5 +23,5 @@ export const JITSI_DOMAIN = (process.env.EXPO_PUBLIC_JITSI_DOMAIN?.trim() || 'me
 /** Room name is shared with the web app, so the vet (web) and the owner (mobile) land in the same call. */
 export const jitsiRoomFor = (appointmentId: string) => `wonpet-${appointmentId}`;
 
-/** Deployed web app, used for the pet QR profile links. Set EXPO_PUBLIC_WEB_URL in .env. */
-export const WEB_URL = (process.env.EXPO_PUBLIC_WEB_URL?.trim() || '').replace(/\/+$/, '');
+/** Deployed web app, used for the pet QR profile links. Set WEB_URL in applinks.ts. */
+export const WEB_URL = APP_WEB_URL.trim().replace(/\/+$/, '');

@@ -77,7 +77,9 @@ export const emptyInfo: AdditionalInfo = { location: '', doorNo: '', address: ''
 // ---------- subscription ----------
 /** Server-configured yearly discount on the web (monthly x 12 less this %). */
 export const DEFAULT_YEARLY_SAVING = 17;
-export type Plan = { id: string; name: string; emoji: string; monthly: number; actual?: number; features: string[]; color: string; popular?: boolean };
+export type Plan = { id: string; name: string; emoji: string; monthly: number; actual?: number; features: string[]; color: string; popular?: boolean; storePrices?: StorePrice[] };
+/** What the App Store charges for a plan in one currency, as saved in our database. */
+export type StorePrice = { currency: string; monthly: number; yearly: number };
 /** A paid plan that is still running. `expiring` = it ends within the renew window, so "Renew now" is offered. */
 export type Subscription = {
   planId: string; billing: 'monthly' | 'yearly'; renewsOn: string; cancelled: boolean;
