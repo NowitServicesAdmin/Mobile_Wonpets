@@ -6,10 +6,9 @@ import QRCode from 'react-native-qrcode-svg';
 import { colors } from '../../theme';
 import { Button, T } from '../ui';
 import type { Pet } from '../../data/mock';
+import { WEB_URL } from '../../config/env';
 
-// Web uses window.location.origin; on mobile point this at the deployed web app.
-export const PUBLIC_BASE_URL = 'https://test.wonpetpro.com';
-export const petProfileUrl = (pet: Pet) => `${PUBLIC_BASE_URL}/pet-profile/${pet.qrToken || `wp-${pet.id}`}`;
+export const petProfileUrl = (pet: Pet) => `${WEB_URL}/pet-profile/${pet.qrToken || `wp-${pet.id}`}`;
 
 const QR_COLOR = '#2991ac';
 
@@ -17,6 +16,7 @@ const QR_COLOR = '#2991ac';
 export default function QRCodeCard({ pet }: { pet: Pet }) {
   const [open, setOpen] = useState(false);
   const url = petProfileUrl(pet);
+  if (!WEB_URL) return null; // no web address in .env: better no QR than one that opens nothing
   return (
     <>
       <Pressable onPress={() => setOpen(true)} className="flex-row items-center gap-3 bg-white rounded-3xl border border-line p-3.5 active:opacity-80">

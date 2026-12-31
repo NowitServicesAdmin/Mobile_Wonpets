@@ -21,3 +21,6 @@ export const TRANSLATE_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_TRANSLATE_API_KE
 export const JITSI_DOMAIN = (process.env.EXPO_PUBLIC_JITSI_DOMAIN?.trim() || 'meet.nowitservices.com').replace(/^https?:\/\//, '').replace(/\/+$/, '');
 /** Room name is shared with the web app, so the vet (web) and the owner (mobile) land in the same call. */
 export const jitsiRoomFor = (appointmentId: string) => `wonpet-${appointmentId}`;
+
+/** Deployed web app, used for the pet QR profile links. Set EXPO_PUBLIC_WEB_URL in .env. */
+export const WEB_URL = (process.env.EXPO_PUBLIC_WEB_URL?.trim() || '').replace(/\/+$/, '');

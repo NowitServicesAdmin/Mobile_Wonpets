@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
-import * as AppleAuthentication from "expo-apple-authentication";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { AUTH, AuthField, GradientButton } from "../../components/auth/AuthUI";
 import SocialSignInRow from "../../components/auth/SocialSignInRow";
@@ -40,7 +39,7 @@ export default function RegisterScreen({ navigation, route }: any) {
   const { startSession } = useAuth();
 
   // A Google / Apple profile means "this person is verified, finish sign-up".
-  // It arrives from the Login screen (route params) or from the buttons on this screen.
+  // It arrives from the Login screen (route params) or the Google button on this screen.
   const [profile, setProfile] = useState<SocialProfile | null>(() => {
     const g = route?.params?.google as GoogleProfile | undefined;
     const a = route?.params?.apple as AppleProfile | undefined;
@@ -58,20 +57,11 @@ export default function RegisterScreen({ navigation, route }: any) {
   const [role, setRole] = useState<Role | null>(null);
   const [agree, setAgree] = useState(false);
 
-  // Dev only: log whether this device reports Apple sign-in as available.
-  useEffect(() => {
-    if (__DEV__ && Platform.OS === "ios") {
-      AppleAuthentication.isAvailableAsync()
-        .then((ok) => console.log("[APPLE] available on this device:", ok))
-        .catch((err) => console.log("[APPLE] availability check failed:", err));
-    }
-  }, []);
-
   const parsed = parseIdentifier(value, country);
   const valid =
     name.trim().length > 1 && (!!social || parsed.valid) && !!role && agree;
 
-  /* ----------------------- Google / Apple from this screen ----------------------- */
+  /* ----------------------- Google from this screen (Android) ----------------------- */
   // Same calls as the Login screen. A NEW person gets their details filled in here and
   // then picks a role; someone who already has an account is simply signed in.
 
@@ -97,62 +87,6 @@ export default function RegisterScreen({ navigation, route }: any) {
         setBusy(false);
         const answer = await askToRestore(errorMessage(e));
         if (answer.isConfirmed) await onGoogle(accessToken, true);
-        return;
-      }
-      toast.error(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const onApple = async (
-    restore = false,
-    saved?: AppleAuthentication.AppleAuthenticationCredential
-  ) => {
-    setBusy(true);
-    // Apple only returns name/email on the FIRST sign-in, so keep the credential
-    // for the "restore account" retry instead of opening the Apple sheet again.
-    let cred = saved;
-    try {
-      if (!cred) {
-        cred = await AppleAuthentication.signInAsync({
-          requestedScopes: [
-            AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
-            AppleAuthentication.AppleAuthenticationScope.EMAIL,
-          ],
-        });
-      }
-      if (!cred.identityToken) throw new Error("Apple sign-in failed. Please try again.");
-
-      const res = await authService.appleLogin(
-        {
-          identityToken: cred.identityToken,
-          email: cred.email ?? undefined,
-          fullName: [cred.fullName?.givenName, cred.fullName?.familyName].filter(Boolean).join(" "),
-        },
-        restore === true
-      );
-      if (res.isNewUser) {
-        setProfile({ kind: "apple", data: res.appleProfile });
-        setName((prev) => prev || res.appleProfile.name || "");
-        return;
-      }
-      await finishExisting(res);
-    } catch (e: any) {
-      if (e?.code === "ERR_REQUEST_CANCELED") return; // user dismissed the Apple sheet
-      if (__DEV__) console.log("[APPLE] sign-in error:", e?.code, e?.message);
-      if (
-        e?.code === "ERR_REQUEST_UNKNOWN" ||
-        e?.code === "ERR_REQUEST_NOT_HANDLED" ||
-        e?.code === "ERR_REQUEST_NOT_INTERACTIVE"
-      ) {
-        toast.error("Apple sign-in couldn't start. Make sure you're signed in to iCloud and that this build has Sign in with Apple enabled.");
-        return;
-      }
-      if ((e as ApiError).code === PENDING_DELETION) {
-        setBusy(false);
-        const answer = await askToRestore(errorMessage(e));
-        if (answer.isConfirmed) await onApple(true, cred);
         return;
       }
       toast.error(errorMessage(e));
@@ -200,7 +134,8 @@ export default function RegisterScreen({ navigation, route }: any) {
       const status = (e as any)?.status ?? (e as any)?.response?.status;
       if (social && status === 401) {
         toast.error(`Your ${socialName} sign-up expired. Please sign in with ${socialName} again.`);
-        setProfile(null); // back to the normal form so they can tap the button again
+        if (Platform.OS !== "android") navigation.navigate("Login"); // no buttons here on iOS
+        setProfile(null);
         return;
       }
       if ((e as ApiError).code === PENDING_DELETION) {
@@ -226,7 +161,8 @@ export default function RegisterScreen({ navigation, route }: any) {
     }
   };
 
-  const showSocialButtons = !social;
+  // Android only: iOS signs in with Google / Apple from the Login screen.
+  const showGoogleButton = Platform.OS === "android" && !social;
 
   return (
     <AuthLayout
@@ -320,12 +256,12 @@ export default function RegisterScreen({ navigation, route }: any) {
 
       <Pressable
         onPress={() => setAgree(!agree)}
-        style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+        style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
       >
         <View
           style={{
-            width: 24,
-            height: 24,
+            width: 20,
+            height: 20,
             borderRadius: 6,
             borderWidth: 2,
             borderColor: AUTH.orange,
@@ -334,9 +270,14 @@ export default function RegisterScreen({ navigation, route }: any) {
             justifyContent: "center",
           }}
         >
-          {agree && <Ionicons name="checkmark" size={16} color="#fff" />}
+          {agree && <Ionicons name="checkmark" size={14} color="#fff" />}
         </View>
-        <Text style={{ color: AUTH.ink, fontSize: 15 }}>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit // shrinks further on narrow phones instead of wrapping or cutting off
+          minimumFontScale={0.7}
+          style={{ flex: 1, color: AUTH.ink, fontSize: 11 }}
+        >
           I agree to the{" "}
           <Text
             style={{ color: AUTH.orange, fontWeight: "800" }}
@@ -367,8 +308,8 @@ export default function RegisterScreen({ navigation, route }: any) {
         onPress={submit}
       />
 
-      {/* GOOGLE / APPLE SIGN UP - hidden once a profile is already verified */}
-      {showSocialButtons && (
+      {/* GOOGLE SIGN UP (Android) - hidden once a profile is already verified */}
+      {showGoogleButton && (
         <>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <View style={{ flex: 1, height: 1, backgroundColor: AUTH.border }} />
@@ -377,7 +318,7 @@ export default function RegisterScreen({ navigation, route }: any) {
             </View>
             <View style={{ flex: 1, height: 1, backgroundColor: AUTH.border }} />
           </View>
-          <SocialSignInRow onGoogleToken={onGoogle} onApple={() => onApple()} disabled={busy} />
+          <SocialSignInRow onGoogleToken={onGoogle} onApple={() => {}} disabled={busy} />
         </>
       )}
     </AuthLayout>

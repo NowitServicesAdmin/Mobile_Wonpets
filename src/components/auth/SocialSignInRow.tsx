@@ -4,13 +4,15 @@ import Svg, { Path } from "react-native-svg";
 import { Ionicons } from "@expo/vector-icons";
 import { getGoogleAccessToken } from "../../utils/googleBrowserAuth";
 import { toast } from "../WonPetsAlert";
+import { GoogleG as GoogleLogo } from "./AuthUI";
 
 const SQUARE = 76; // size of each square button (iOS)
-const ICON = 38; // big icon (iOS)
+const ICON = 38; // Apple icon (iOS)
+const GOOGLE_ICON = 46; // google-g.png has padding, so it is drawn a bit larger (iOS)
 
 /**
  * Google / Apple buttons, shared by the Login and Register screens.
- *  - iOS:     two icon-only square buttons side by side (Google, Apple).
+ *  - iOS:     two icon-only square buttons side by side (Google logo, Apple).
  *  - Android: a single full-width pill "Continue with Google" with the
  *             multicolor Google logo (Apple sign-in is iOS-only).
  *
@@ -60,14 +62,12 @@ const cardBase = {
 
 // iOS: icon-only square button
 function IconButton({
-  icon,
-  color,
+  children,
   label,
   onPress,
   disabled,
 }: {
-  icon: React.ComponentProps<typeof Ionicons>["name"];
-  color: string;
+  children: React.ReactNode;
   label: string;
   onPress: () => void;
   disabled?: boolean;
@@ -91,7 +91,7 @@ function IconButton({
           opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
         }}
       >
-        <Ionicons name={icon} size={ICON} color={color} />
+        {children}
       </View>
     </Pressable>
   );
@@ -173,20 +173,12 @@ export default function SocialSignInRow({
   // iOS: two icon-only squares side by side.
   return (
     <View style={{ flexDirection: "row", justifyContent: "center", gap: 18 }}>
-      <IconButton
-        icon="logo-google"
-        color="#EA4335"
-        label="Continue with Google"
-        onPress={startGoogle}
-        disabled={disabled || opening}
-      />
-      <IconButton
-        icon="logo-apple"
-        color="#000000"
-        label="Continue with Apple"
-        onPress={onApple}
-        disabled={disabled}
-      />
+      <IconButton label="Continue with Google" onPress={startGoogle} disabled={disabled || opening}>
+        <GoogleLogo size={GOOGLE_ICON} />
+      </IconButton>
+      <IconButton label="Continue with Apple" onPress={onApple} disabled={disabled}>
+        <Ionicons name="logo-apple" size={ICON} color="#000000" />
+      </IconButton>
     </View>
   );
 }
